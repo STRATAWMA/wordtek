@@ -287,7 +287,7 @@ def write(key):
     w("*RIGIDLINK\n; iNO, MASTER_NODE, DOF, S_NODE_LIST, GROUP")
     for i, (m, sl) in enumerate(M["RL"].items(), 1): w(f"   {i}, {m}, 111111, {' '.join(map(str, sl))}, ")
     w("\n*STLDCASE\n; LCNAME, LCTYPE, DESC")
-    for x in C: w(f"   {x.name:10s}, {x.typ}, {x.desc}")
+    for x in C: w(f"   {x.name:10s}, {x.typ}, {x.desc.replace(',', ' -')}")
     w("")
     nel = len(M["elems"])
     for x in C:

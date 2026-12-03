@@ -2905,8 +2905,8 @@
    EWS-KANAN , W, Angin struktur 4.40 kN/m dari kanan
    EWL-KIRI  , W, Angin kendaraan 1.46 kN/m dari kiri
    EWL-KANAN , W, Angin kendaraan 1.46 kN/m dari kanan
-   EQX       , E, Gempa statik ekivalen Cs 0.4 x (MS + aspal) - ASUMSI, cek SNI 2833-2016
-   EQY       , E, Gempa statik ekivalen Cs 0.4 x (MS + aspal) - ASUMSI, cek SNI 2833-2016
+   EQX       , E, Gempa statik ekivalen Cs 0.4 x (MS + aspal) - ASUMSI - cek SNI 2833-2016
+   EQY       , E, Gempa statik ekivalen Cs 0.4 x (MS + aspal) - ASUMSI - cek SNI 2833-2016
    EUN-NAIK  , T, Suhu seragam naik 12.5 C
    EUN-TURUN , T, Suhu seragam turun -12.5 C
 
