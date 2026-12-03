@@ -36,7 +36,7 @@ GC = 25.0                     # berat isi beton bertulang kN/m3
 Q_SLAB = T_SLAB * GC          # 7.5 kPa
 Q_BONDECK = 0.004 * 78.5      # bondeck t=4 mm
 W_BARRIER = 0.45 * GC         # luas barier ~0.45 m2 (t=1310, b=500) -> kN/m
-W_WALK = 0.80                 # checkered plate+U100+L70+handrail+fence, kN/m'
+W_WALK = 0.55                 # checkered plate 4 mm + handrail 4xpipa 2" + tiang + fence, kN/m' (U100/L70 dari selfweight)
 Q_ASPAL = 0.05 * 22.0         # overlay aspal 50 mm (MA)
 Q_HUJAN = 0.05 * 9.8          # genangan air 50 mm (MA)
 Q_BTR = 9.0                   # L<=30 m -> q = 9.0 kPa
@@ -117,6 +117,7 @@ for x, lst in ((0.0, SUP_FIX), (L, SUP_MOV)):
 
 # bracket walkway sisi kiri (G1): 2U100x50x5x7.5 + strut/post 2L75x75x9
 E_WALK = {}
+WN = {}
 for x in WALK_X:
     k = XS.index(x); z0 = zc(x)
     n1 = node(x, WALK_Y[0], z0); n2 = node(x, WALK_Y[1], z0)
@@ -128,6 +129,14 @@ for x in WALK_X:
     E_WALK[x] = elem("BEAM", 2, 3, (n1, n2), "WALKWAY")
     elem("BEAM", 2, 4, (ns, npst), "WALKWAY"); elem("BEAM", 2, 4, (npst, n2), "WALKWAY")
     elem("BEAM", 2, 4, (n1, npst), "WALKWAY")
+    WN[x] = (n1, n2)
+# rangka lantai walkway: U100x50x5x7.5 memanjang (2 garis) + diagonal L70x70x6 zig-zag
+E_WLONG = []
+for i in range(len(WALK_X) - 1):
+    a, b = WN[WALK_X[i]], WN[WALK_X[i + 1]]
+    E_WLONG.append(elem("BEAM", 2, 8, (a[0], b[0]), "WALKWAY"))
+    E_WLONG.append(elem("BEAM", 2, 8, (a[1], b[1]), "WALKWAY"))
+    elem("BEAM", 2, 7, (a[i % 2], b[1 - i % 2]), "WALKWAY")
 
 # sambungan kaku girder-lantai/diafragma/strut: batang kaku vertikal (pengganti rigid link)
 for m, sl in rigid.items():
@@ -140,6 +149,7 @@ for m, sl in rigid.items():
             prev = n
 
 # ---------------------------------------------------------------- UTIL BEBAN
+KLEN = (L + 2 * OVH) / (WALK_X[-1] - WALK_X[0])   # walkway 30.6 m, rangka model 30 m
 def walk_trib(x):
     i = WALK_X.index(x)
     a = WALK_X[i - 1] if i else -OVH
@@ -196,13 +206,15 @@ w("*MATERIAL\n; iMAT, TYPE, MNAME, SPHEAT, HEATCO, PLAST, TUNIT, bMASS, DAMPRATI
 w("    1, STEEL, SM490YA, 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 76.98, 7.85      ; girder utama (fy 355/365 MPa)")
 w("    2, STEEL, SS400  , 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 76.98, 7.85      ; profil diafragma & walkway (fy 245 MPa)")
 w("    3, CONC , FC30   , 0, 0, , C, NO, 0.05, 2, 2.5743e+007, 0.2, 1.0000e-005, 0, 2.549          ; lantai fc'30 (berat diinput di MS_CON)")
-w("    4, STEEL, DUMMY  , 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 0, 0             ; kolom kaku bearing stiffener\n")
+w("    4, STEEL, DUMMY  , 0, 0, , C, NO, 0.02, 2, 2.0000e+011, 0.3, 1.2000e-005, 0, 0             ; batang kaku (pengganti rigid link)\n")
 w("*SECTION\n; iSEC, TYPE, SNAME, [OFFSET], bSD, bWE, SHAPE, 2, D1..D10")
 w("    1, DBUSER, WB1900x350/600, CT, 0, 0, 0, 0, 0, 0, YES, NO, H , 2, 1.9, 0.35, 0.014, 0.020, 0.6, 0.028, 0, 0, 0, 0")
 w("    2, DBUSER, 2L120x120x11  , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L, 2, 0.12, 0.12, 0.011, 0.011, 0.012, 0, 0, 0, 0, 0")
 w("    3, DBUSER, 2U100x50x5x7.5, CC, 0, 0, 0, 0, 0, 0, YES, NO, 2C, 2, 0.10, 0.05, 0.005, 0.0075, 0.012, 0, 0, 0, 0, 0")
 w("    4, DBUSER, 2L75x75x9     , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L, 2, 0.075, 0.075, 0.009, 0.009, 0.012, 0, 0, 0, 0, 0")
-w("    6, DBUSER, RIGID-LINK    , CC, 0, 0, 0, 0, 0, 0, YES, NO, SB, 2, 1.00, 1.00, 0, 0, 0, 0, 0, 0, 0, 0\n")
+w("    6, DBUSER, RIGID-LINK    , CC, 0, 0, 0, 0, 0, 0, YES, NO, SB, 2, 0.15, 0.15, 0, 0, 0, 0, 0, 0, 0, 0")
+w("    7, DBUSER, L70x70x6      , CC, 0, 0, 0, 0, 0, 0, YES, NO, L , 2, 0.07, 0.07, 0.006, 0.006, 0, 0, 0, 0, 0, 0")
+w("    8, DBUSER, U100x50x5x7.5 , CC, 0, 0, 0, 0, 0, 0, YES, NO, C , 2, 0.10, 0.05, 0.005, 0.0075, 0.05, 0.0075, 0, 0, 0, 0\n")
 w("*THICKNESS\n; iTHK, TYPE, bSAME, THIK-IN, THIK-OUT, bOFFSET, OFFTYPE, VALUE")
 w(f"    1, VALUE, YES, {T_SLAB}, 0, NO, 0, 0\n")
 w("*NODE\n; iNO, X, Y, Z")
@@ -280,7 +292,7 @@ def dl_parts():
         j = YD.index(yb)
         for k in range(len(XS)):
             bar[D[j, k]] = W_BARRIER * x_trib(k)
-    walk = {E_WALK[x]: W_WALK * walk_trib(x) / abs(WALK_Y[1] - WALK_Y[0]) for x in WALK_X}
+    walk = {e: W_WALK / 2 * KLEN for e in E_WLONG}
     return slab, ma_asp, bar, walk
 
 slab, ma_asp, bar, walk = dl_parts()
@@ -342,7 +354,7 @@ w(con_block(cl))
 
 # TP
 begin("TP")
-w(beam_block([(E_WALK[x], "GZ", -Q_TP * walk_trib(x)) for x in WALK_X]))
+w(beam_block([(e, "GZ", -Q_TP * 0.5 * KLEN) for e in E_WLONG]))
 
 # EWs / EWl
 g1 = E_GIRDER[:len(XS) - 1]; g4 = E_GIRDER[3 * (len(XS) - 1):]
