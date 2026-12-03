@@ -285,7 +285,9 @@ w("; x=0 FIXED (Detail 1) | x=30 MOVED (Detail Anchor) + lateral stopper EL45x60
 # di perletakan: node elastomer jadi master, node girder & node lain jadi slave
 RL = [(SUPM.get(m, m), sl) for m, sl in rlinks] + [(b, g) for g, b in SUPM.items()]
 w("*RIGIDLINK\n; iNO, MASTER_NODE, DOF, S_NODE_LIST, GROUP")
-for i, (m, sl) in enumerate(RL, 1): w(f"   {i}, {m}, 111111, {sl}, ")
+RLM = {}
+for m, sl in RL: RLM.setdefault(m, []).append(sl)      # SATU baris per master (midas menimpa per master)
+for i, (m, sl) in enumerate(RLM.items(), 1): w(f"   {i}, {m}, 111111, {' '.join(map(str, sl))}, ")
 w("\n*STLDCASE\n; LCNAME, LCTYPE, DESC")
 for c in C: w(f"   {c.name:9s}, {c.typ}, {c.desc}")
 w("")
