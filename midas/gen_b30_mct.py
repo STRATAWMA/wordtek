@@ -1,414 +1,351 @@
 # -*- coding: utf-8 -*-
 """
-Generator MCT MIDAS Civil - Jembatan Girder Baja Komposit B30 Kohong KM.13
-Sumber gambar: WSC-APP_B30_KHOHONG (PT. Widya Sapta Contractor)
-Satuan: kN, m.  Jalankan:  python gen_b30_mct.py  ->  B30_Kohong.mct
+Generator MCT MIDAS Civil (format 8.7.5, sama dengan jembatan_a80) -
+Jembatan Girder Baja Komposit B30 Kohong KM.13, Kelas B, jalan hauling.
+Sumber gambar: WSC-APP_B30_KHOHONG.  Satuan: kN, m.
+Jalankan:  python gen_b30_mct.py   ->  B30_Kohong.mct  (jalankan di MODEL KOSONG)
 """
 
-# ---------------------------------------------------------------- GEOMETRI
-L = 30.0                      # bentang CL perletakan (girder total 30.6 m)
-OVH = 0.3                     # overhang girder di luar CL perletakan
-GY = [0.0, 1.8, 3.6, 5.4]     # 4 girder @1800
-H_G = 1.9                     # tinggi girder WB1900
-CAMBER = 0.050                # camber parabolik 50 mm di tengah bentang
-T_SLAB = 0.30                 # tebal lantai beton (tepi), fc' 30 MPa
-CROSSFALL = 0.03              # 3% dari as jembatan
-Y_DECK = (-0.8, 6.2)          # lantai 7000 mm
-Y_CW = (-0.3, 5.7)            # jalur lalu lintas 6000 mm (antar barier 500)
+# ================================================================ GEOMETRI (dari gambar)
+L = 30.0                      # bentang CL perletakan; girder 30.6 m
+OVH = 0.3                     # ujung girder di luar CL perletakan
+GY = [0.0, 1.8, 3.6, 5.4]     # 4 girder @1800 (Section A1/B1/C1)
+H_G = 1.9                     # WB1900x350/600x14x20/28
+ZC_G = None                   # dihitung dari penampang
+CAMBER = 0.050                # Diagram Chamber: 50 mm parabolik
+T_SLAB = 0.30                 # lantai beton fc'30 tebal 300 di tepi
+CROSSFALL = 0.03              # -3% dari as
+Y_DECK = (-0.8, 6.2)          # lebar lantai 7000
+Y_CW = (-0.3, 5.7)            # jalur 6000 antar barier
 Y_CROWN = 2.7
-Y_BARRIER = (-0.55, 5.95)     # as barier
-DIA_X = [0.0, 6.0, 12.0, 18.0, 24.0, 30.0]       # A1 (ujung) & C1 (tengah)
-DIA_ZT, DIA_ZB = -0.15, -1.75                     # elevasi batang atas/bawah diafragma
-WALK_X = [0.0, 1.0] + [3.0 + 2 * i for i in range(13)] + [29.0, 30.0]  # bracket walkway (B1)
-WALK_Y = (-1.0, -2.0)         # tepi dalam/luar walkway (lebar bersih 1000)
-WALK_ZS = -1.565              # titik sokong (strut) pada web G1
+Y_BARRIER = (-0.55, 5.95)
+DIA_X = [0.0, 6.0, 12.0, 18.0, 24.0, 30.0]       # A1 (ujung) & C1 @6000
+DIA_ZT, DIA_ZB = -0.15, -1.75                     # batang atas/bawah diafragma dari sisi atas girder
+WALK_X = [0.0, 1.0] + [3.0 + 2 * i for i in range(13)] + [29.0, 30.0]   # bracket B1 @2000
+WALK_Y = (-1.0, -2.0)         # tepi dalam / luar lantai walkway (1000)
+WALK_ZS = -1.565              # titik strut pada web G1
 
 XS = [-OVH] + [float(i) for i in range(int(L) + 1)] + [L + OVH]
-YD = sorted(set([Y_DECK[0], Y_BARRIER[0], Y_CW[0], 0.0, 0.2, 0.9, 1.8, 2.7, 3.6,
-                 4.5, 5.2, 5.4, Y_CW[1], Y_BARRIER[1], Y_DECK[1]]))
+YD = sorted({Y_DECK[0], Y_BARRIER[0], Y_CW[0], 0.0, 0.2, 0.9, 1.8, 2.7, 3.6,
+             4.5, 5.2, 5.4, Y_CW[1], Y_BARRIER[1], Y_DECK[1]})
 
 def zc(x):
-    """camber parabolik (0 di perletakan, 50 mm di tengah)"""
     return CAMBER * (1.0 - (2.0 * x / L - 1.0) ** 2)
 
-# ---------------------------------------------------------------- BEBAN (SNI 1725:2016)
-GC = 25.0                     # berat isi beton bertulang kN/m3
-Q_SLAB = T_SLAB * GC          # 7.5 kPa
-Q_BONDECK = 0.004 * 78.5      # bondeck t=4 mm
-W_BARRIER = 0.45 * GC         # luas barier ~0.45 m2 (t=1310, b=500) -> kN/m
-W_WALK = 0.55                 # checkered plate 4 mm + handrail 4xpipa 2" + tiang + fence, kN/m' (U100/L70 dari selfweight)
-Q_ASPAL = 0.05 * 22.0         # overlay aspal 50 mm (MA)
-Q_HUJAN = 0.05 * 9.8          # genangan air 50 mm (MA)
-Q_BTR = 9.0                   # L<=30 m -> q = 9.0 kPa
-P_BGT = 49.0 * 1.4            # BGT x (1+FBD 0.4)
-DLA_T = 0.3                   # FBD truk
-TRUCK = [(0.0, 50.0), (5.0, 225.0), (9.0, 225.0)]  # gandar truk T (jarak 5 m & 4 m)
+# titik berat girder dari sisi atas (node girder di titik berat, CC)
+_b = [(0.35 * 0.020, 0.010), (1.852 * 0.014, 0.020 + 0.926), (0.6 * 0.028, 1.9 - 0.014)]
+YG = sum(a * y for a, y in _b) / sum(a for a, _ in _b)       # ~1.11 m dari atas
+
+# ================================================================ BEBAN SNI 1725:2016
+GC = 25.0
+Q_SLAB = T_SLAB * GC
+Q_BONDECK = 0.004 * 78.5
+W_BARRIER = 0.45 * GC         # barier 1310 x 500, luas ~0.45 m2
+W_WALK = 0.55                 # checkered 4 mm + handrail 4 pipa 2" + fence (U100/L70 = selfweight)
+Q_ASPAL = 0.05 * 22.0
+Q_HUJAN = 0.05 * 9.8
+Q_BTR = 9.0                   # L <= 30 m
+P_BGT = 49.0 * 1.4            # FBD 0.4
+DLA_T = 0.3
+TRUCK = [(0.0, 50.0), (5.0, 225.0), (9.0, 225.0)]
 GAUGE = 1.75
-Q_TP = 5.0                    # pejalan kaki kPa
-F_TB = 2 * 0.25 * 500.0       # rem: 25% berat truk x 2 lajur = 250 kN
-H_TB = 1.8 + T_SLAB / 2       # lengan rem dari bidang tengah pelat
-P_EWS = 2.4                   # PB balok 0.0024 MPa, VDZ=VB (Z<=10 m)
-D_EWS = H_G + T_SLAB + 1.31   # tinggi terekspos (girder+pelat+barier masif)
-W_EWL = 1.46                  # angin pada kendaraan, 1.8 m di atas lantai
-CS_EQ = 0.32                  # Csm/R asumsi (SNI 2833: SDS~0.32, R=1.0) -> CEK DATA SITUS
-DT_UN = 12.5                  # EUn: 27.5 -> 15/40 C (lantai beton di atas gelagar baja)
+Q_TP = 5.0
+F_TB = 2 * 0.25 * 500.0       # 2 lajur x 25% truk
+H_TB = 1.8 + T_SLAB / 2
+P_EWS = 2.4
+D_EWS = H_G + T_SLAB + 1.31
+W_EWL = 1.46
+CS_EQ = 0.32                  # ASUMSI Csm/R -> ganti dg data situs (SNI 2833)
+DT_UN = 12.5                  # 27.5 C -> 15 / 40 C
 
-# ---------------------------------------------------------------- PEMBANGUN
-nodes, elems, rigid = {}, [], {}
-nid = [0]
+# ================================================================ MODEL
+nodes, elems, groups, rlinks = {}, [], {}, []
 def node(x, y, z):
-    nid[0] += 1
-    nodes[nid[0]] = (x, y, z)
-    return nid[0]
-eid = [0]
-groups = {}
-def elem(kind, mat, prop, ns, grp, extra=None):
-    eid[0] += 1
-    elems.append((eid[0], kind, mat, prop, ns, extra))
-    groups.setdefault(grp, []).append(eid[0])
-    return eid[0]
+    n = len(nodes) + 1; nodes[n] = (x, y, z); return n
+def elem(kind, mat, prop, ns, grp):
+    e = len(elems) + 1; elems.append((e, kind, mat, prop, ns))
+    groups.setdefault(grp, []).append(e); return e
+def link(m, s): rlinks.append((m, s))
 
-# girder (node di sisi atas flens atas; offset penampang CT)
-G = {}
+# girder di titik berat penampang
+G = {(g, k): node(x, y, zc(x) - YG) for g, y in enumerate(GY) for k, x in enumerate(XS)}
+# pelat lantai di bidang tengah
+D = {(j, k): node(x, y, zc(x) + T_SLAB / 2) for j, y in enumerate(YD) for k, x in enumerate(XS)}
 for g, y in enumerate(GY):
-    for k, x in enumerate(XS):
-        G[g, k] = node(x, y, zc(x))
-# lantai (bidang tengah pelat)
-D = {}
-for j, y in enumerate(YD):
-    for k, x in enumerate(XS):
-        D[j, k] = node(x, y, zc(x) + T_SLAB / 2)
-for g, y in enumerate(GY):
-    j = YD.index(y)
     for k in range(len(XS)):
-        rigid.setdefault(G[g, k], []).append(D[j, k])
+        link(G[g, k], D[YD.index(y), k])            # aksi komposit (stud M25.4x200)
 
-E_GIRDER = []
-for g in range(4):
-    for k in range(len(XS) - 1):
-        E_GIRDER.append(elem("BEAM", 1, 1, (G[g, k], G[g, k + 1]), "GIRDER", g))
-E_PLATE = {}
-for j in range(len(YD) - 1):
-    for k in range(len(XS) - 1):
-        E_PLATE[j, k] = elem("PLATE", 3, 1, (D[j, k], D[j, k + 1], D[j + 1, k + 1], D[j + 1, k]), "DECK")
+E_GIRDER = {g: [elem("BEAM", 1, 1, (G[g, k], G[g, k + 1]), "GIRDER") for k in range(len(XS) - 1)] for g in range(4)}
+E_PLATE = {(j, k): elem("PLATE", 3, 1, (D[j, k], D[j, k + 1], D[j + 1, k + 1], D[j + 1, k]), "LANTAI")
+           for j in range(len(YD) - 1) for k in range(len(XS) - 1)}
 
-# diafragma tipe V (2L120x120x11)
-for x in DIA_X:
+for x in DIA_X:                                       # diafragma V 2L120x120x11
     k = XS.index(x); z0 = zc(x)
-    T, B = [], []
+    T = [node(x, y, z0 + DIA_ZT) for y in GY]; B = [node(x, y, z0 + DIA_ZB) for y in GY]
     for g in range(4):
-        T.append(node(x, GY[g], z0 + DIA_ZT)); B.append(node(x, GY[g], z0 + DIA_ZB))
-        rigid[G[g, k]] += [T[-1], B[-1]]
-    grp = "DIAF_A1" if x in (0.0, L) else "DIAF_C1"
+        link(G[g, k], T[g]); link(G[g, k], B[g])
+    grp = "DIAFRAGMA-A1" if x in (0.0, L) else "DIAFRAGMA-C1"
     for g in range(3):
         m = node(x, (GY[g] + GY[g + 1]) / 2, z0 + DIA_ZB)
         elem("BEAM", 2, 2, (T[g], T[g + 1]), grp)
         elem("BEAM", 2, 2, (B[g], m), grp); elem("BEAM", 2, 2, (m, B[g + 1]), grp)
         elem("BEAM", 2, 2, (T[g], m), grp); elem("BEAM", 2, 2, (T[g + 1], m), grp)
 
-# perletakan: kolom kaku (bearing stiffener) ke titik elastomer 600x350x45
-SUP_FIX, SUP_MOV = [], []
+SUP_FIX, SUP_MOV = [], []                             # elastomer 600x350x45 di bawah flens bawah
 for x, lst in ((0.0, SUP_FIX), (L, SUP_MOV)):
     k = XS.index(x)
     for g in range(4):
         b = node(x, GY[g], zc(x) - H_G)
-        rigid[G[g, k]].append(b)
+        elem("BEAM", 4, 5, (G[g, k], b), "BEARING-STIFFENER")
         lst.append(b)
 
-# bracket walkway sisi kiri (G1): 2U100x50x5x7.5 + strut/post 2L75x75x9
-E_WALK = {}
-WN = {}
+WN, E_WLONG = {}, []                                  # walkway kiri (G1)
 for x in WALK_X:
     k = XS.index(x); z0 = zc(x)
+    nt = node(x, 0.0, z0)                             # pangkal bracket di sisi atas G1
     n1 = node(x, WALK_Y[0], z0); n2 = node(x, WALK_Y[1], z0)
     ns = node(x, 0.0, z0 + WALK_ZS)
-    zp = z0 + WALK_ZS * (1 - abs(WALK_Y[0]) / abs(WALK_Y[1]))
-    npst = node(x, WALK_Y[0], zp)
-    rigid[G[0, k]].append(ns)
-    elem("BEAM", 2, 3, (G[0, k], n1), "WALKWAY")
-    E_WALK[x] = elem("BEAM", 2, 3, (n1, n2), "WALKWAY")
-    elem("BEAM", 2, 4, (ns, npst), "WALKWAY"); elem("BEAM", 2, 4, (npst, n2), "WALKWAY")
-    elem("BEAM", 2, 4, (n1, npst), "WALKWAY")
+    npst = node(x, WALK_Y[0], z0 + WALK_ZS * (1 - abs(WALK_Y[0]) / abs(WALK_Y[1])))
+    link(G[0, k], nt); link(G[0, k], ns)
+    elem("BEAM", 2, 3, (nt, n1), "WALKWAY-BRACKET"); elem("BEAM", 2, 3, (n1, n2), "WALKWAY-BRACKET")
+    elem("BEAM", 2, 4, (ns, npst), "WALKWAY-BRACKET"); elem("BEAM", 2, 4, (npst, n2), "WALKWAY-BRACKET")
+    elem("BEAM", 2, 4, (n1, npst), "WALKWAY-BRACKET")
     WN[x] = (n1, n2)
-# rangka lantai walkway: U100x50x5x7.5 memanjang (2 garis) + diagonal L70x70x6 zig-zag
-E_WLONG = []
 for i in range(len(WALK_X) - 1):
     a, b = WN[WALK_X[i]], WN[WALK_X[i + 1]]
-    E_WLONG.append(elem("BEAM", 2, 8, (a[0], b[0]), "WALKWAY"))
-    E_WLONG.append(elem("BEAM", 2, 8, (a[1], b[1]), "WALKWAY"))
-    elem("BEAM", 2, 7, (a[i % 2], b[1 - i % 2]), "WALKWAY")
+    E_WLONG += [elem("BEAM", 2, 6, (a[0], b[0]), "WALKWAY-FRAME"), elem("BEAM", 2, 6, (a[1], b[1]), "WALKWAY-FRAME")]
+    elem("BEAM", 2, 7, (a[i % 2], b[1 - i % 2]), "WALKWAY-FRAME")
 
-# sambungan kaku girder-lantai/diafragma/strut: batang kaku vertikal (pengganti rigid link)
-for m, sl in rigid.items():
-    up = sorted([n for n in sl if nodes[n][2] > nodes[m][2]], key=lambda n: nodes[n][2])
-    dn = sorted([n for n in sl if nodes[n][2] < nodes[m][2]], key=lambda n: -nodes[n][2])
-    for seq in (up, dn):
-        prev = m
-        for n in seq:
-            elem("BEAM", 4, 6, (prev, n), "RIGID")  # batang kaku (stiffener/elastomer)
-            prev = n
-
-# ---------------------------------------------------------------- UTIL BEBAN
-KLEN = (L + 2 * OVH) / (WALK_X[-1] - WALK_X[0])   # walkway 30.6 m, rangka model 30 m
-def walk_trib(x):
-    i = WALK_X.index(x)
-    a = WALK_X[i - 1] if i else -OVH
-    b = WALK_X[i + 1] if i < len(WALK_X) - 1 else L + OVH
-    lo = (a + x) / 2 if i else -OVH
-    hi = (x + b) / 2 if i < len(WALK_X) - 1 else L + OVH
-    return hi - lo
-
+# ================================================================ UTIL BEBAN
 def x_trib(k):
     lo = (XS[k - 1] + XS[k]) / 2 if k else XS[0]
     hi = (XS[k] + XS[k + 1]) / 2 if k < len(XS) - 1 else XS[-1]
     return hi - lo
-
 def y_trib(j, y0, y1):
     lo = (YD[j - 1] + YD[j]) / 2 if j else YD[0]
     hi = (YD[j] + YD[j + 1]) / 2 if j < len(YD) - 1 else YD[-1]
     return max(0.0, min(hi, y1) - max(lo, y0))
-
 def ycen(j): return (YD[j] + YD[j + 1]) / 2
 def in_cw(j): return Y_CW[0] - 1e-9 <= ycen(j) <= Y_CW[1] + 1e-9
-def crown_t(j):
-    y = ycen(j)
-    return CROSSFALL * (3.0 - abs(y - Y_CROWN)) if in_cw(j) else 0.0
+def crown_t(j): return CROSSFALL * (3.0 - abs(ycen(j) - Y_CROWN)) if in_cw(j) else 0.0
+def area(j, k): return (YD[j + 1] - YD[j]) * (XS[k + 1] - XS[k])
+KLEN = (L + 2 * OVH) / (WALK_X[-1] - WALK_X[0])
 
-def wheel(conload, x, y, P):
-    """bagi beban roda ke 4 node lantai (bilinear)"""
-    k = max(i for i in range(len(XS) - 1) if XS[i] <= x)
-    j = max(i for i in range(len(YD) - 1) if YD[i] <= y)
-    u = (x - XS[k]) / (XS[k + 1] - XS[k]); v = (y - YD[j]) / (YD[j + 1] - YD[j])
-    for (dj, dk, w) in ((0, 0, (1 - u) * (1 - v)), (0, 1, u * (1 - v)),
-                        (1, 1, u * v), (1, 0, (1 - u) * v)):
-        if w > 1e-9:
-            n = D[j + dj, k + dk]
-            conload[n] = conload.get(n, 0.0) + P * w
+class Case:
+    def __init__(s, name, typ, desc):
+        s.name, s.typ, s.desc = name, typ, desc
+        s.sw, s.nl, s.bl, s.temp = None, {}, [], None
+    def add(s, n, f):                                    # f = (fx, fy, fz)
+        o = s.nl.get(n, (0.0, 0.0, 0.0)); s.nl[n] = tuple(a + b for a, b in zip(o, f))
+    def area(s, jk, p, d):                               # tekanan merata pelat -> 4 node
+        j, k = jk; f = p * area(j, k) / 4
+        v = (f if d == 0 else 0, f if d == 1 else 0, f if d == 2 else 0)
+        for n in (D[j, k], D[j, k + 1], D[j + 1, k + 1], D[j + 1, k]):
+            s.add(n, v)
+    def wheel(s, x, y, P):
+        k = max(i for i in range(len(XS) - 1) if XS[i] <= x)
+        j = max(i for i in range(len(YD) - 1) if YD[i] <= y)
+        u = (x - XS[k]) / (XS[k + 1] - XS[k]); v = (y - YD[j]) / (YD[j + 1] - YD[j])
+        for dj, dk, w in ((0, 0, (1 - u) * (1 - v)), (0, 1, u * (1 - v)), (1, 1, u * v), (1, 0, (1 - u) * v)):
+            if w > 1e-9: s.add(D[j + dj, k + dk], (0, 0, P * w))
+    def truck(s, x0, yc, rev=False, fac=1.0):
+        for dx, P in TRUCK:
+            x = x0 - dx if rev else x0 + dx
+            for yw in (yc - GAUGE / 2, yc + GAUGE / 2):
+                s.wheel(x, yw, -P / 2 * (1 + DLA_T) * fac)
 
-def truck(conload, x_first, y_center, reverse=False, factor=1.0):
-    for dx, P in TRUCK:
-        x = x_first - dx if reverse else x_first + dx
-        for yw in (y_center - GAUGE / 2, y_center + GAUGE / 2):
-            wheel(conload, x, yw, -P / 2 * (1 + DLA_T) * factor)
+C = []
+def case(*a): c = Case(*a); C.append(c); return c
 
-# ---------------------------------------------------------------- TULIS MCT
-o = []
-w = o.append
-w("; MIDAS Civil MCT - Jembatan Girder Baja Komposit B30 Kohong KM.13 (Kelas B, jalan hauling)")
-w("; Bentang 30.0 m CL perletakan, 4 girder WB1900x350/600x14x20/28 @1800, lantai beton 300 mm fc'30")
-w("; Beban & kombinasi: SNI 1725:2016, gempa SNI 2833:2016 (koef. statik ekivalen, ASUMSI)")
-w("; File ini dibuat oleh gen_b30_mct.py - ubah parameter di sana lalu generate ulang")
-w("")
-w("*UNIT\n   KN, M, KJ, C\n")
-w("*STRUCTYPE\n; iSTYP, iMASS, iSMAS, bMASSOFFSET, bSELFWEIGHT, GRAV, TEMP, bALIGNBEAM, bALIGNSLAB, bROTRIGID")
-w("   0, 1, 1, NO, YES, 9.806, 0, NO, NO, NO\n")
-w("*MATERIAL\n; iMAT, TYPE, MNAME, SPHEAT, HEATCO, PLAST, TUNIT, bMASS, DAMPRATIO, 2, ELAST, POISN, THERMAL, DEN, MASS")
-w("    1, STEEL, SM490YA, 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 76.98, 7.85      ; girder utama (fy 355/365 MPa)")
-w("    2, STEEL, SS400  , 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 76.98, 7.85      ; profil diafragma & walkway (fy 245 MPa)")
-w("    3, CONC , FC30   , 0, 0, , C, NO, 0.05, 2, 2.5743e+007, 0.2, 1.0000e-005, 0, 2.549          ; lantai fc'30 (berat diinput di MS_CON)")
-w("    4, STEEL, DUMMY  , 0, 0, , C, NO, 0.02, 2, 2.0000e+011, 0.3, 1.2000e-005, 0, 0             ; batang kaku (pengganti rigid link)\n")
-w("*SECTION\n; iSEC, TYPE, SNAME, [OFFSET], bSD, bWE, SHAPE, 2, D1..D10")
-w("    1, DBUSER, WB1900x350/600, CT, 0, 0, 0, 0, 0, 0, YES, NO, H , 2, 1.9, 0.35, 0.014, 0.020, 0.6, 0.028, 0, 0, 0, 0")
-w("    2, DBUSER, 2L120x120x11  , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L, 2, 0.12, 0.12, 0.011, 0.011, 0.012, 0, 0, 0, 0, 0")
-w("    3, DBUSER, 2U100x50x5x7.5, CC, 0, 0, 0, 0, 0, 0, YES, NO, 2C, 2, 0.10, 0.05, 0.005, 0.0075, 0.012, 0, 0, 0, 0, 0")
-w("    4, DBUSER, 2L75x75x9     , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L, 2, 0.075, 0.075, 0.009, 0.009, 0.012, 0, 0, 0, 0, 0")
-w("    6, DBUSER, RIGID-LINK    , CC, 0, 0, 0, 0, 0, 0, YES, NO, SB, 2, 0.15, 0.15, 0, 0, 0, 0, 0, 0, 0, 0")
-w("    7, DBUSER, L70x70x6      , CC, 0, 0, 0, 0, 0, 0, YES, NO, L , 2, 0.07, 0.07, 0.006, 0.006, 0, 0, 0, 0, 0, 0")
-w("    8, DBUSER, U100x50x5x7.5 , CC, 0, 0, 0, 0, 0, 0, YES, NO, C , 2, 0.10, 0.05, 0.005, 0.0075, 0.05, 0.0075, 0, 0, 0, 0\n")
-w("*THICKNESS\n; iTHK, TYPE, bSAME, THIK-IN, THIK-OUT, bOFFSET, OFFTYPE, VALUE")
-w(f"    1, VALUE, YES, {T_SLAB}, 0, NO, 0, 0\n")
-w("*NODE\n; iNO, X, Y, Z")
-for n, (x, y, z) in nodes.items():
-    w(f"   {n}, {x:.4f}, {y:.4f}, {z:.5f}")
-w("")
-w("*ELEMENT\n; iEL, TYPE, iMAT, iPRO, iN1, iN2, ANGLE, iSUB\n; iEL, TYPE, iMAT, iPRO, iN1, iN2, iN3, iN4, iSUB, iWID")
-for e, kind, mat, prop, ns, _ in elems:
-    if kind == "BEAM":
-        w(f"   {e}, BEAM , {mat}, {prop}, {ns[0]}, {ns[1]}, 0, 0")
-    else:
-        w(f"   {e}, PLATE, {mat}, {prop}, {ns[0]}, {ns[1]}, {ns[2]}, {ns[3]}, 1, 0")
-w("")
-w("*GROUP\n; NAME, NODE_LIST, ELEM_LIST, PLANE_TYPE")
-for gname, el in groups.items():
-    w(f"   {gname}, , {' '.join(map(str, el))}, 0")
-w("")
-w("*CONSTRAINT\n; NODE_LIST, CONST(Dx,Dy,Dz,Rx,Ry,Rz), GROUP")
-w(f"   {' '.join(map(str, SUP_FIX))}, 111000,     ; perletakan FIXED (x=0)")
-w(f"   {' '.join(map(str, SUP_MOV))}, 011000,     ; perletakan MOVED (x=30) + lateral stopper\n")
-
-# ---- load case
-CASES = [
-    ("MS_STL", "D", "Berat sendiri baja + bondeck + walkway (gamma 1.1)"),
-    ("MS_CON", "D", "Pelat beton + crown 3% + barier (gamma 1.3)"),
-    ("MA", "D", "Aspal 50 mm + genangan 50 mm (gamma 2.0)"),
-    ("TD_M1", "L", "BTR 9 kPa + BGT 68.6 kN/m @L/2, 100% kiri"),
-    ("TD_M2", "L", "BTR 9 kPa + BGT 68.6 kN/m @L/2, 100% kanan"),
-    ("TD_V", "L", "BTR 9 kPa + BGT dekat tumpuan (geser)"),
-    ("TT_M", "L", "2 truk T 500 kN (FBD 0.3) momen maks"),
-    ("TT_V", "L", "2 truk T 500 kN (FBD 0.3) geser maks"),
-    ("TT_E", "L", "1 truk T eksentris x m=1.2 (girder tepi)"),
-    ("TB", "BRK", "Gaya rem 250 kN, 1.8 m di atas lantai"),
-    ("TP", "L", "Pejalan kaki 5 kPa pada walkway"),
-    ("EWS_PY", "W", "Angin struktur +Y (2.4 kPa)"),
-    ("EWS_NY", "W", "Angin struktur -Y (2.4 kPa)"),
-    ("EWL_PY", "WL", "Angin kendaraan +Y 1.46 kN/m"),
-    ("EWL_NY", "WL", "Angin kendaraan -Y 1.46 kN/m"),
-    ("EQ_X", "E", "Gempa statik ekivalen arah X"),
-    ("EQ_Y", "E", "Gempa statik ekivalen arah Y"),
-    ("EUN", "T", "Temperatur seragam +12.5 C"),
-]
-w("*STLDCASE\n; LCNAME, LCTYPE, DESC")
-for n, t, d in CASES:
-    w(f"   {n}, {t}, {d.replace(',', ' -')}")
-w("")
-
-def pres_block(items, direc):
-    out = ["*PRESSURE\n; ELEM_LIST, CMD, ETYP, LTYP, DIR, VX, VY, VZ, bPROJ, PU, P1, P2, P3, P4, GROUP"]
-    for e, p in items:
-        if abs(p) > 1e-9:
-            out.append(f"   {e}, PRES, PLATE, FACE, {direc}, 0, 0, 0, NO, {p:.4f}, 0, 0, 0, 0,")
-    return "\n".join(out) + "\n"
-
-def con_block(loads):
-    out = ["*CONLOAD\n; NODE_LIST, FX, FY, FZ, MX, MY, MZ, GROUP"]
-    for n, (fx, fy, fz) in loads.items():
-        out.append(f"   {n}, {fx:.4f}, {fy:.4f}, {fz:.4f}, 0, 0, 0,")
-    return "\n".join(out) + "\n"
-
-def beam_block(items):
-    out = ["*BEAMLOAD\n; ELEM_LIST, CMD, TYPE, DIR, bPROJ, [ECCEN], [VALUE], GROUP"]
-    for e, d, q in items:
-        out.append(f"   {e}, BEAM, UNILOAD, {d}, NO, NO, aDir[1], , , , 0, {q:.4f}, 1, {q:.4f}, 0, 0, 0, 0, , NO, 0, 0, NO,")
-    return "\n".join(out) + "\n"
-
-def begin(case): w(f"*USE-STLD, {case}\n")
-
-def dl_parts():
-    """beban mati per pelat (kPa), barier (kN/node), walkway (kN/m pada bracket)"""
-    slab = {e: Q_SLAB + GC * crown_t(j) for (j, k), e in E_PLATE.items()}
-    ma_asp = {e: (Q_ASPAL if in_cw(j) else 0.0) for (j, k), e in E_PLATE.items()}
-    bar = {}
+# --- beban mati
+def dead(c, fac, d):
+    """d: 0=X 1=Y 2=Z(bawah). fac: koefisien (1 utk gravitasi, Cs utk gempa)"""
+    sgn = -1 if d == 2 else 1
+    for jk, e in E_PLATE.items():
+        c.area(jk, sgn * fac * (Q_SLAB + GC * crown_t(jk[0])), d)
     for yb in Y_BARRIER:
         j = YD.index(yb)
         for k in range(len(XS)):
-            bar[D[j, k]] = W_BARRIER * x_trib(k)
-    walk = {e: W_WALK / 2 * KLEN for e in E_WLONG}
-    return slab, ma_asp, bar, walk
+            c.add(D[j, k], tuple(sgn * fac * W_BARRIER * x_trib(k) if i == d else 0 for i in range(3)))
+ms_s = case("MS-BAJA", "D", "Berat sendiri baja SM490 SS400 + bondeck 4 mm + walkway - gamma 1.1")
+ms_s.sw = (0, 0, -1)
+for jk in E_PLATE: ms_s.area(jk, -Q_BONDECK, 2)
+ms_s.bl = [(e, "GZ", -W_WALK / 2 * KLEN) for e in E_WLONG]
+ms_c = case("MS-BETON", "D", "Pelat beton 300 mm + crown 3% + barier - gamma 1.3"); dead(ms_c, 1.0, 2)
+ma = case("MA", "D", "Aspal 50 mm + genangan air 50 mm - gamma 2.0")
+for jk in E_PLATE:
+    if in_cw(jk[0]): ma.area(jk, -(Q_ASPAL + Q_HUJAN), 2)
 
-slab, ma_asp, bar, walk = dl_parts()
-
-# MS_STL
-begin("MS_STL")
-w("*SELFWEIGHT, 0, 0, -1, \n")
-w(pres_block([(e, -Q_BONDECK) for e in E_PLATE.values()], "GZ"))
-w(beam_block([(e, "GZ", -q) for e, q in walk.items()]))
-# MS_CON
-begin("MS_CON")
-w(pres_block([(e, -q) for e, q in slab.items()], "GZ"))
-w(con_block({n: (0, 0, -f) for n, f in bar.items()}))
-# MA
-begin("MA")
-w(pres_block([(e, -(Q_ASPAL + Q_HUJAN)) for (j, k), e in E_PLATE.items() if in_cw(j)], "GZ"))
-
-# TD
-def td_case(name, full_left, x_bgt):
-    begin(name)
-    if full_left: z100, z50 = (Y_CW[0], Y_CW[1] - 0.5), (Y_CW[1] - 0.5, Y_CW[1])
-    else:         z100, z50 = (Y_CW[0] + 0.5, Y_CW[1]), (Y_CW[0], Y_CW[0] + 0.5)
-    items = []
-    for (j, k), e in E_PLATE.items():
-        yc = ycen(j)
-        if z100[0] <= yc <= z100[1]: items.append((e, -Q_BTR))
-        elif z50[0] <= yc <= z50[1]: items.append((e, -0.5 * Q_BTR))
-    w(pres_block(items, "GZ"))
-    k = XS.index(x_bgt); cl = {}
+# --- lalu lintas
+def td(name, left, x_bgt, desc):
+    c = case(name, "L", desc)
+    z100, z50 = ((Y_CW[0], Y_CW[1] - 0.5), (Y_CW[1] - 0.5, Y_CW[1])) if left else \
+                ((Y_CW[0] + 0.5, Y_CW[1]), (Y_CW[0], Y_CW[0] + 0.5))
+    for jk in E_PLATE:
+        yc = ycen(jk[0])
+        if z100[0] <= yc <= z100[1]: c.area(jk, -Q_BTR, 2)
+        elif z50[0] <= yc <= z50[1]: c.area(jk, -0.5 * Q_BTR, 2)
+    k = XS.index(x_bgt)
     for j in range(len(YD)):
         f = P_BGT * (y_trib(j, *z100) + 0.5 * y_trib(j, *z50))
-        if f > 1e-9: cl[D[j, k]] = (0, 0, -f)
-    w(con_block(cl))
-td_case("TD_M1", True, 15.0)
-td_case("TD_M2", False, 15.0)
-td_case("TD_V", True, 1.0)
-
-# TT  (lajur rencana 2 x 3.0 m, as lajur y=1.2 & 4.2)
-x1 = 15.0 - 5.65              # gandar tengah & resultan simetris thd L/2
-for name, specs in (("TT_M", [(x1, 1.2, False, 1.0), (x1, 4.2, False, 1.0)]),
-                    ("TT_V", [(10.0, 1.2, True, 1.0), (10.0, 4.2, True, 1.0)]),
-                    ("TT_E", [(x1, Y_CW[0] + 0.6 + GAUGE / 2, False, 1.2)])):
-    begin(name); cl = {}
-    for xf, yc, rev, fac in specs:
-        truck(cl, xf, yc, rev, fac)
-    w(con_block({n: (0, 0, f) for n, f in cl.items()}))
-
-# TB
-begin("TB")
-A_cw = sum((YD[j + 1] - YD[j]) * (XS[k + 1] - XS[k]) for (j, k) in E_PLATE if in_cw(j))
-w(pres_block([(e, F_TB / A_cw) for (j, k), e in E_PLATE.items() if in_cw(j)], "GX"))
-cpl = F_TB * H_TB / L; cl = {}
-for x, s in ((0.0, +1), (L, -1)):
+        if f > 1e-9: c.add(D[j, k], (0, 0, -f))
+td("TD-M1", True, 15.0, "BTR 9 kPa + BGT 68.6 kN/m di L/2 - 100% sisi kiri")
+td("TD-M2", False, 15.0, "BTR 9 kPa + BGT 68.6 kN/m di L/2 - 100% sisi kanan")
+td("TD-V", True, 1.0, "BTR 9 kPa + BGT 68.6 kN/m dekat tumpuan - geser")
+x1 = 15.0 - 5.65
+c = case("TT-M", "L", "2 truk T 500 kN FBD 0.3 - momen maks"); c.truck(x1, 1.2); c.truck(x1, 4.2)
+c = case("TT-V", "L", "2 truk T 500 kN FBD 0.3 - geser maks"); c.truck(10.0, 1.2, True); c.truck(10.0, 4.2, True)
+c = case("TT-E", "L", "1 truk T eksentris x 1.2 - girder tepi"); c.truck(x1, Y_CW[0] + 0.6 + GAUGE / 2, fac=1.2)
+tb = case("TB", "L", "Gaya rem 250 kN - 1.8 m di atas lantai")
+A_cw = sum(area(*jk) for jk in E_PLATE if in_cw(jk[0]))
+for jk in E_PLATE:
+    if in_cw(jk[0]): tb.area(jk, F_TB / A_cw, 0)
+for x, s in ((0.0, 1), (L, -1)):
     k = XS.index(x)
     for j in range(len(YD)):
         t = y_trib(j, *Y_CW)
-        if t > 1e-9: cl[D[j, k]] = (0, 0, s * cpl * t / (Y_CW[1] - Y_CW[0]))
-w(con_block(cl))
+        if t > 1e-9: tb.add(D[j, k], (0, 0, s * F_TB * H_TB / L * t / (Y_CW[1] - Y_CW[0])))
+tp = case("TP", "L", "Pejalan kaki 5 kPa pada walkway 1.0 m")
+tp.bl = [(e, "GZ", -Q_TP * 0.5 * KLEN) for e in E_WLONG]
 
-# TP
-begin("TP")
-w(beam_block([(e, "GZ", -Q_TP * 0.5 * KLEN) for e in E_WLONG]))
-
-# EWs / EWl
-g1 = E_GIRDER[:len(XS) - 1]; g4 = E_GIRDER[3 * (len(XS) - 1):]
+# --- angin
 q_ews = max(P_EWS * D_EWS, 4.4)
-begin("EWS_PY"); w(beam_block([(e, "GY", q_ews) for e in g1]))
-begin("EWS_NY"); w(beam_block([(e, "GY", -q_ews) for e in g4]))
-c_ewl = W_EWL * (1.8 + T_SLAB) / (GY[-1] - GY[0])
-begin("EWL_PY"); w(beam_block([(e, "GY", W_EWL) for e in g1] + [(e, "GZ", c_ewl) for e in g1] + [(e, "GZ", -c_ewl) for e in g4]))
-begin("EWL_NY"); w(beam_block([(e, "GY", -W_EWL) for e in g4] + [(e, "GZ", c_ewl) for e in g4] + [(e, "GZ", -c_ewl) for e in g1]))
+c_ewl = W_EWL * (1.8 + T_SLAB + YG) / (GY[-1] - GY[0])
+case("EWS-KIRI", "W", "Angin struktur 2.4 kPa x 3.51 m dari kiri").bl = [(e, "GY", q_ews) for e in E_GIRDER[0]]
+case("EWS-KANAN", "W", "Angin struktur 2.4 kPa x 3.51 m dari kanan").bl = [(e, "GY", -q_ews) for e in E_GIRDER[3]]
+case("EWL-KIRI", "W", "Angin kendaraan 1.46 kN/m dari kiri").bl = \
+    [(e, "GY", W_EWL) for e in E_GIRDER[0]] + [(e, "GZ", c_ewl) for e in E_GIRDER[0]] + [(e, "GZ", -c_ewl) for e in E_GIRDER[3]]
+case("EWL-KANAN", "W", "Angin kendaraan 1.46 kN/m dari kanan").bl = \
+    [(e, "GY", -W_EWL) for e in E_GIRDER[3]] + [(e, "GZ", c_ewl) for e in E_GIRDER[3]] + [(e, "GZ", -c_ewl) for e in E_GIRDER[0]]
 
-# EQ  = Cs x (MS + aspal)
-for name, d, sw in (("EQ_X", "GX", "%s, 0, 0" % CS_EQ), ("EQ_Y", "GY", "0, %s, 0" % CS_EQ)):
-    begin(name)
-    w(f"*SELFWEIGHT, {sw}, \n")
-    w(pres_block([(e, CS_EQ * (slab[e] + Q_BONDECK + ma_asp[e])) for e in E_PLATE.values()], d))
-    w(con_block({n: ((CS_EQ * f, 0, 0) if d == "GX" else (0, CS_EQ * f, 0)) for n, f in bar.items()}))
-    w(beam_block([(e, d, CS_EQ * q) for e, q in walk.items()]))
+# --- gempa: Cs x (MS + aspal)
+for name, d in (("EQX", 0), ("EQY", 1)):
+    c = case(name, "E", f"Gempa statik ekivalen Cs {CS_EQ} x (MS+MA aspal) - SNI 2833-2016 ASUMSI")
+    c.sw = tuple(CS_EQ if i == d else 0 for i in range(3))
+    dead(c, CS_EQ, d)
+    for jk in E_PLATE:
+        c.area(jk, CS_EQ * (Q_BONDECK + (Q_ASPAL if in_cw(jk[0]) else 0)), d)
+    c.bl = [(e, "GX" if d == 0 else "GY", CS_EQ * W_WALK / 2 * KLEN) for e in E_WLONG]
 
-# EUn
-begin("EUN")
-w(f"*SYSTEMPER, {DT_UN}, \n")
+# --- suhu
+case("EUN-NAIK", "T", f"Suhu seragam naik {DT_UN} C").temp = DT_UN
+case("EUN-TURUN", "T", f"Suhu seragam turun -{DT_UN} C").temp = -DT_UN
 
-# ---------------------------------------------------------------- KOMBINASI SNI 1725:2016
-w("*LOADCOMB\n; NAME=NAME, KIND, ACTIVE, bES, iTYPE, DESC, iSERV-TYPE, nLCOMTYPE\n;      ANAL1, LCNAME1, FACT1, ...")
-def comb(name, desc, terms, itype=0):
-    w(f"   NAME={name}, GEN, ACTIVE, 0, {itype}, {desc}, 0, 0")
-    w("        " + ", ".join(f"{a}, {n}, {f}" for a, n, f in terms))
-LL = ["TD_M1", "TD_M2", "TD_V", "TT_M", "TT_V", "TT_E"]
-comb("ENV_LL", "Envelope TD/TT", [("ST", c, 1.0) for c in LL], itype=1)
-DLu = [("ST", "MS_STL", 1.1), ("ST", "MS_CON", 1.3), ("ST", "MA", 2.0)]
-DLs = [("ST", "MS_STL", 1.0), ("ST", "MS_CON", 1.0), ("ST", "MA", 1.0)]
-comb("KUAT-I", "SNI1725 Kuat I", DLu + [("CB", "ENV_LL", 1.8), ("ST", "TB", 1.8), ("ST", "TP", 1.8), ("ST", "EUN", 0.5)])
-comb("KUAT-II", "SNI1725 Kuat II", DLu + [("CB", "ENV_LL", 1.4), ("ST", "TB", 1.4), ("ST", "TP", 1.4), ("ST", "EUN", 0.5)])
-for s in ("PY", "NY"):
-    comb(f"KUAT-III-{s}", "SNI1725 Kuat III", DLu + [("ST", f"EWS_{s}", 1.4), ("ST", "EUN", 0.5)])
-comb("KUAT-IV", "SNI1725 Kuat IV", DLu + [("ST", "EUN", 0.5)])
-for s in ("PY", "NY"):
-    comb(f"KUAT-V-{s}", "SNI1725 Kuat V", DLu + [("CB", "ENV_LL", 1.4), ("ST", "TB", 1.4), ("ST", "TP", 1.4),
-                                               ("ST", f"EWS_{s}", 0.4), ("ST", f"EWL_{s}", 1.0), ("ST", "EUN", 0.5)])
-comb("EKSTREM-I-X", "SNI1725 Ekstrem I 100X+30Y", DLu + [("CB", "ENV_LL", 0.5), ("ST", "TB", 0.5), ("ST", "TP", 0.5),
-                                                       ("ST", "EQ_X", 1.0), ("ST", "EQ_Y", 0.3)])
-comb("EKSTREM-I-Y", "SNI1725 Ekstrem I 30X+100Y", DLu + [("CB", "ENV_LL", 0.5), ("ST", "TB", 0.5), ("ST", "TP", 0.5),
-                                                       ("ST", "EQ_X", 0.3), ("ST", "EQ_Y", 1.0)])
-for s in ("PY", "NY"):
-    comb(f"LAYAN-I-{s}", "SNI1725 Layan I", DLs + [("CB", "ENV_LL", 1.0), ("ST", "TB", 1.0), ("ST", "TP", 1.0),
-                                                ("ST", f"EWS_{s}", 0.3), ("ST", f"EWL_{s}", 1.0), ("ST", "EUN", 1.2)])
-comb("LAYAN-II", "SNI1725 Layan II (leleh baja/slip baut)", DLs + [("CB", "ENV_LL", 1.3), ("ST", "TB", 1.3), ("ST", "TP", 1.3), ("ST", "EUN", 1.2)])
-comb("LENDUTAN-LL", "Cek lendutan L/800 (TD/TT saja)", [("CB", "ENV_LL", 1.0)])
-comb("ENV-KUAT", "Envelope Kuat & Ekstrem",
-     [("CB", c, 1.0) for c in ("KUAT-I", "KUAT-II", "KUAT-III-PY", "KUAT-III-NY", "KUAT-IV",
-                               "KUAT-V-PY", "KUAT-V-NY", "EKSTREM-I-X", "EKSTREM-I-Y")], itype=1)
-comb("ENV-LAYAN", "Envelope Layan", [("CB", c, 1.0) for c in ("LAYAN-I-PY", "LAYAN-I-NY", "LAYAN-II")], itype=1)
+# ================================================================ TULIS MCT
+def rng(ids):
+    ids = sorted(ids); out = []; i = 0
+    while i < len(ids):
+        j = i
+        while j + 1 < len(ids) and ids[j + 1] == ids[j] + 1: j += 1
+        out.append(f"{ids[i]}to{ids[j]}" if j > i else str(ids[i])); i = j + 1
+    return " ".join(out)
+
+o = []; w = o.append
+w("; ====================================================================")
+w("; JEMBATAN GIRDER BAJA KOMPOSIT B30 KOHONG KM.13 - KELAS B (JALAN HAULING)")
+w("; Bentang 30.0 m CL perletakan | 4 girder WB1900x350/600x14x20/28 @1800 SM490YA")
+w("; Diafragma V 2L120x120x11 SS400 @6000 | walkway kiri 1.0 m | lantai fc'30 t=300")
+w("; Camber 50 mm | crossfall 3% | SNI 1725-2016 / SNI 2833-2016")
+w("; JALANKAN DI MODEL KOSONG (File > New Project) -> Tools > MCT Command Shell")
+w("; ====================================================================\n")
+w("*VERSION\n   8.7.5\n")
+w("*UNIT\n; FORCE, LENGTH, HEAT, TEMPER\n   KN, M, BTU, C\n")
+w("*PROJINFO\n   PROJECT=Jembatan Girder B30 Kohong KM.13 - bentang 30 m Kelas B\n   CLIENT=PT. Maruwai Coal\n")
+w("*STRUCTYPE\n; iSTYP, iMASS, iSMAS, bMASSOFFSET, bSELFWEIGHT, GRAV, TEMPER, bALIGNBEAM, bALIGNSLAB, bROTRIGID\n     0, 1, 1, NO, YES, 9.806, 0, NO, NO, NO\n")
+w("*MATERIAL\n; iMAT, TYPE, MNAME, SPHEAT, HEATCO, PLAST, TUNIT, bMASS, DAMPRATIO, [DATA1]")
+w("; ELAST kN/m2, POISN, THERMAL, DEN kN/m3, MASS kN/m3/g")
+w("    1, STEEL, SM490YA , 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 76.98, 7.85")
+w("    2, STEEL, SS400   , 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 76.98, 7.85")
+w("; beton fc'30: E = 4700 akar(30) = 25743 MPa; berat diinput di MS-BETON (DEN=0)")
+w("    3, CONC , FC30    , 0, 0, , C, NO, 0.05, 2, 2.5743e+007, 0.2, 1.0000e-005, 0, 2.549")
+w("; bearing stiffener 2 x PL20 + web, kaku, tanpa berat")
+w("    4, STEEL, STIFFENER, 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 0, 0\n")
+w("*SECTION\n; iSEC, TYPE, SNAME, [OFFSET], bSD, bWE, SHAPE, [DATA]")
+w("   1, DBUSER    , WB1900x350/600    , CC, 0, 0, 0, 0, 0, 0, YES, NO, H  , 2, 1.9, 0.35, 0.014, 0.020, 0.6, 0.028, 0, 0, 0, 0")
+w("   2, DBUSER    , 2L120x120x11      , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L , 2, 0.12, 0.12, 0.011, 0.011, 0.012, 0, 0, 0, 0, 0")
+w("   3, DBUSER    , 2U100x50x5x7.5    , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2C , 2, 0.10, 0.05, 0.005, 0.0075, 0.012, 0, 0, 0, 0, 0")
+w("   4, DBUSER    , 2L75x75x9         , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L , 2, 0.075, 0.075, 0.009, 0.009, 0.012, 0, 0, 0, 0, 0")
+w("   5, DBUSER    , BEARING-STIFF     , CC, 0, 0, 0, 0, 0, 0, YES, NO, H  , 2, 0.6, 0.35, 0.014, 0.020, 0.35, 0.020, 0, 0, 0, 0")
+w("   6, DBUSER    , U100x50x5x7.5     , CC, 0, 0, 0, 0, 0, 0, YES, NO, C  , 2, 0.10, 0.05, 0.005, 0.0075, 0.05, 0.0075, 0, 0, 0, 0")
+w("   7, DBUSER    , L70x70x6          , CC, 0, 0, 0, 0, 0, 0, YES, NO, L  , 2, 0.07, 0.07, 0.006, 0.006, 0, 0, 0, 0, 0, 0\n")
+w("*THICKNESS\n; iTHK, TYPE, bSAME, THIK-IN, THIK-OUT, bOFFSET, OFFTYPE, VALUE")
+w(f"    1, VALUE, YES, {T_SLAB}, 0,  NO, 0, 0\n")
+w(f"*NODE\n; iNO, X, Y, Z        ({len(nodes)} simpul; girder di titik berat, {YG:.4f} m di bawah sisi atas)")
+for n, (x, y, z) in nodes.items(): w(f"   {n}, {x:.4f}, {y:.4f}, {z:.5f}")
+w("\n*ELEMENT\n; iEL, TYPE, iMAT, iPRO, iN1, iN2, ANGLE, iSUB")
+for e, kind, mat, prop, ns in elems:
+    if kind == "BEAM": w(f"   {e}, BEAM  , {mat}, {prop}, {ns[0]}, {ns[1]}, 0, 0")
+w("\n*ELEMENT\n; iEL, TYPE, iMAT, iPRO, iN1, iN2, iN3, iN4, iSUB, iWID, LCAXIS")
+for e, kind, mat, prop, ns in elems:
+    if kind == "PLATE": w(f"   {e}, PLATE , {mat}, {prop}, {ns[0]}, {ns[1]}, {ns[2]}, {ns[3]}, 1, 0, 0")
+w("\n*GROUP\n; NAME, NODE_LIST, ELEM_LIST, PLANE_TYPE")
+for g, el in groups.items(): w(f"   {g}, , {rng(el)}, 0")
+w("\n*CONSTRAINT\n; NODE_LIST, CONST(Dx,Dy,Dz,Rx,Ry,Rz), GROUP")
+w(f"   {' '.join(map(str, SUP_FIX))}, 111000, ")
+w(f"   {' '.join(map(str, SUP_MOV))}, 011000, ")
+w("; x=0 FIXED (Detail 1) | x=30 MOVED (Detail Anchor) + lateral stopper EL45x600x350\n")
+w("*RIGIDLINK\n; iNO, MASTER_NODE, DOF, S_NODE_LIST, GROUP")
+for i, (m, s) in enumerate(rlinks, 1): w(f"   {i}, {m}, 111111, {s}, ")
+w("\n*STLDCASE\n; LCNAME, LCTYPE, DESC")
+for c in C: w(f"   {c.name:9s}, {c.typ}, {c.desc}")
+w("")
+for c in C:
+    w(f"*USE-STLD, {c.name}")
+    if c.sw: w(f"*SELFWEIGHT, {c.sw[0]}, {c.sw[1]}, {c.sw[2]}, ")
+    if c.nl:
+        w("*CONLOAD\n; NODE_LIST, FX, FY, FZ, MX, MY, MZ, GROUP")
+        for n, (fx, fy, fz) in sorted(c.nl.items()):
+            if abs(fx) + abs(fy) + abs(fz) > 1e-9: w(f"   {n}, {fx:.4f}, {fy:.4f}, {fz:.4f}, 0, 0, 0, ")
+    if c.bl:
+        w("*BEAMLOAD\n; ELEM_LIST, CMD, TYPE, DIR, bPROJ, [ECCEN], D1, P1, D2, P2, D3, P3, D4, P4, GROUP")
+        for e, d, q in c.bl: w(f"   {e}, BEAM, UNILOAD, {d}, NO, NO, LZ, 0, 0, NO, 0, {q:.4f}, 1, {q:.4f}, 0, 0, 0, 0, ")
+    if c.temp is not None:
+        w(f"*ELTEMPER\n; ELEM_LIST, TEMPER, GROUP\n   1to{len(elems)}, {c.temp}, ")
+    w("")
+
+# --- kombinasi SNI 1725-2016 Tabel 1 (tanpa envelope bersarang)
+LL = ["TD-M1", "TD-M2", "TD-V", "TT-M", "TT-V", "TT-E"]
+DLu = [("MS-BAJA", 1.1), ("MS-BETON", 1.3), ("MA", 2.0)]
+DLs = [("MS-BAJA", 1), ("MS-BETON", 1), ("MA", 1)]
+combs = []
+TAG = {"-KIRI": " KR", "-KANAN": " KN"}
+def cb(name, act, terms): combs.append((name, act, terms))
+for ll in LL:
+    cb(f"KUAT I {ll}", "STRENGTH", DLu + [(ll, 1.8), ("TB", 1.8), ("TP", 1.8), ("EUN-NAIK", 0.5)])
+for ll in LL:
+    cb(f"KUAT II {ll}", "STRENGTH", DLu + [(ll, 1.4), ("TB", 1.4), ("TP", 1.4), ("EUN-NAIK", 0.5)])
+for s in ("-KIRI", "-KANAN"):
+    cb(f"KUAT III{TAG[s]}", "STRENGTH", DLu + [(f"EWS{s}", 1.4), ("EUN-NAIK", 0.5)])
+cb("KUAT III MIN", "STRENGTH", [("MS-BAJA", 0.9), ("MS-BETON", 0.75), ("MA", 0.7), ("EWS-KIRI", 1.4)])
+cb("KUAT IV", "STRENGTH", DLu + [("EUN-NAIK", 0.5)])
+for ll in LL:
+    for s in ("-KIRI", "-KANAN"):
+        cb(f"KUAT V {ll}{TAG[s]}", "STRENGTH", DLu + [(ll, 1.4), ("TB", 1.4), ("TP", 1.4), (f"EWS{s}", 0.4), (f"EWL{s}", 1.0), ("EUN-NAIK", 0.5)])
+for ll in LL:
+    cb(f"EKSTREM I-X {ll}", "STRENGTH", DLu + [(ll, 0.5), ("TB", 0.5), ("TP", 0.5), ("EQX", 1.0), ("EQY", 0.3)])
+    cb(f"EKSTREM I-Y {ll}", "STRENGTH", DLu + [(ll, 0.5), ("TB", 0.5), ("TP", 0.5), ("EQX", 0.3), ("EQY", 1.0)])
+for ll in LL:
+    for s in ("-KIRI", "-KANAN"):
+        cb(f"LAYAN I {ll}{TAG[s]}", "SERVICE", DLs + [(ll, 1), ("TB", 1), ("TP", 1), (f"EWS{s}", 0.3), (f"EWL{s}", 1), ("EUN-NAIK", 1.2)])
+for ll in LL:
+    cb(f"LAYAN II {ll}", "SERVICE", DLs + [(ll, 1.3), ("TB", 1.3), ("TP", 1.3), ("EUN-NAIK", 1.2)])
+for ll in LL:
+    cb(f"LENDUT {ll}", "SERVICE", [(ll, 1)])
+w("*LOADCOMB\n; NAME=NAME, KIND, ACTIVE, bES, iTYPE, DESC, iSERV-TYPE, nLCOMTYPE")
+for name, act, terms in combs:
+    w(f"   NAME={name}, STEEL, {act}, 0, 0, SNI 1725-2016 Tabel 1, 0, 0")
+    for i in range(0, len(terms), 5):
+        w("        " + ", ".join(f"ST, {n}, {f}" for n, f in terms[i:i + 5]))
 w("\n*ENDDATA")
 
 with open("B30_Kohong.mct", "w", newline="\r\n") as f:
     f.write("\n".join(o) + "\n")
-print(f"node {len(nodes)}, elemen {len(elems)}, rigid master {len(rigid)}, A_cw {A_cw:.2f} m2")
+print(f"simpul {len(nodes)}, batang {sum(1 for e in elems if e[1]=='BEAM')}, pelat {len(E_PLATE)}, "
+      f"rigid link {len(rlinks)}, kasus {len(C)}, kombinasi {len(combs)}, YG {YG:.4f}")
+for c in C:
+    F = [sum(v[i] for v in c.nl.values()) for i in range(3)]
+    for e, d, q in c.bl:
+        n1, n2 = next(x[4] for x in elems if x[0] == e)
+        Lb = sum((a - b) ** 2 for a, b in zip(nodes[n1], nodes[n2])) ** 0.5
+        F["XYZ".index(d[1])] += q * Lb
+    print(f"  {c.name:9s} FX {F[0]:8.1f}  FY {F[1]:8.1f}  FZ {F[2]:8.1f}" + ("  +selfweight" if c.sw else ""))

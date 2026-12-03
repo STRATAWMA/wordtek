@@ -1,6 +1,7 @@
 # MCT MIDAS Civil – Jembatan Girder B30 Kohong KM.13
 
-File: `B30_Kohong.mct` (Tools > MCT Command Shell > Open > Run). Untuk mengubah parameter, edit `gen_b30_mct.py`, lalu jalankan `python gen_b30_mct.py`.
+File: `B30_Kohong.mct`. Format mengikuti MCT yang sudah terbukti jalan (`jembatan_a80`, MIDAS 8.7.5).
+**Jalankan di model kosong** (File > New Project), lalu Tools > MCT Command Shell > Open > Run. Untuk mengubah parameter, edit `gen_b30_mct.py`, lalu jalankan `python gen_b30_mct.py`.
 
 ## Data dari gambar (WSC-APP_B30_KHOHONG)
 | Item | Nilai |
@@ -22,9 +23,17 @@ EWS ±Y (2,4 kPa × 3,51 m), EWL ±Y (1,46 kN/m), EQ_X/EQ_Y, EUN +12,5 °C.
 
 Kombinasi: ENV_LL, Kuat I–V, Ekstrem I (100/30), Layan I, Layan II, LENDUTAN-LL, ENV-KUAT, ENV-LAYAN.
 
+## Pemodelan
+- **Node girder** ada di titik berat penampang (1,132 m di bawah sisi atas).
+- **Lantai** memakai elemen pelat di bidang tengah. Hubungannya ke girder memakai `*RIGIDLINK` (aksi komposit lewat stud).
+- **Diafragma** memakai rigid link dari titik berat girder ke elevasi batang atas/bawah. **Bracket walkway** juga memakai rigid link ke sisi atas dan web G1.
+- **Perletakan** memakai bearing stiffener (batang kaku tanpa berat) dari girder ke bawah flens bawah.
+- **Beban merata** pada pelat diubah menjadi `*CONLOAD` di node. Beban walkway memakai `*BEAMLOAD` pada rangka U100.
+- **Kombinasi** dibuat eksplisit untuk setiap kasus TD/TT (64 kombinasi, KIND = STEEL), tanpa envelope bersarang.
+
 ## Asumsi yang WAJIB dicek
-1. **Gempa:** Csm/R = 0,32 adalah asumsi. Ganti `CS_EQ` dengan nilai dari data situs (SNI 2833, peta gempa 2017).
-2. **Beban hidup hanya mengikuti SNI.** Untuk jalan hauling tambang, cek juga dump truck aktual (misalnya HD785) sebagai beban khusus.
-3. **Luas barier** diasumsikan ± 0,45 m², dan berat walkway 0,80 kN/m'.
-4. **Hubungan girder dengan lantai, diafragma, strut, dan elastomer** memakai batang kaku vertikal (SB 1×1 m, material DUMMY tanpa berat) sebagai pengganti rigid link. **Pelat** dimodelkan dengan tebal 300 mm seragam untuk kekakuan. Tambahan crown hanya dihitung sebagai beban. Komposit jangka panjang (3n) tidak dimodelkan.
-5. **Elevasi diafragma:** batang atas di 150 mm di bawah flens atas, batang bawah di 150 mm di atas flens bawah. Jarak gusset 2L/2U = 12 mm.
+1. **Gempa:** Cs = 0,32 adalah asumsi. Ganti `CS_EQ` dengan nilai dari data situs (SNI 2833).
+2. **Beban hidup hanya mengikuti SNI.** Untuk jalan hauling, cek juga dump truck aktual sebagai beban khusus.
+3. **Luas barier** diasumsikan ±0,45 m², dan berat walkway (pelat + handrail + fence) 0,55 kN/m'.
+4. **Pelat** dimodelkan dengan tebal 300 mm seragam untuk kekakuan. Tambahan crown 3% hanya dihitung sebagai beban.
+5. **Diafragma:** batang atas di 150 mm di bawah sisi atas, batang bawah di 150 mm di atas sisi bawah. Gap 2L/2U = 12 mm.
