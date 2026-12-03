@@ -112,7 +112,7 @@ for x, lst in ((0.0, SUP_FIX), (L, SUP_MOV)):
     k = XS.index(x)
     for g in range(4):
         b = node(x, GY[g], zc(x) - H_G)
-        elem("BEAM", 4, 5, (G[g, k], b), "BEARING")
+        rigid[G[g, k]].append(b)
         lst.append(b)
 
 # bracket walkway sisi kiri (G1): 2U100x50x5x7.5 + strut/post 2L75x75x9
@@ -128,6 +128,16 @@ for x in WALK_X:
     E_WALK[x] = elem("BEAM", 2, 3, (n1, n2), "WALKWAY")
     elem("BEAM", 2, 4, (ns, npst), "WALKWAY"); elem("BEAM", 2, 4, (npst, n2), "WALKWAY")
     elem("BEAM", 2, 4, (n1, npst), "WALKWAY")
+
+# sambungan kaku girder-lantai/diafragma/strut: batang kaku vertikal (pengganti rigid link)
+for m, sl in rigid.items():
+    up = sorted([n for n in sl if nodes[n][2] > nodes[m][2]], key=lambda n: nodes[n][2])
+    dn = sorted([n for n in sl if nodes[n][2] < nodes[m][2]], key=lambda n: -nodes[n][2])
+    for seq in (up, dn):
+        prev = m
+        for n in seq:
+            elem("BEAM", 4, 6, (prev, n), "RIGID")  # batang kaku (stiffener/elastomer)
+            prev = n
 
 # ---------------------------------------------------------------- UTIL BEBAN
 def walk_trib(x):
@@ -192,9 +202,9 @@ w("    1, DBUSER, WB1900x350/600, CT, 0, 0, 0, 0, 0, 0, YES, NO, H , 2, 1.9, 0.3
 w("    2, DBUSER, 2L120x120x11  , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L, 2, 0.12, 0.12, 0.011, 0.011, 0.012, 0, 0, 0, 0, 0")
 w("    3, DBUSER, 2U100x50x5x7.5, CC, 0, 0, 0, 0, 0, 0, YES, NO, 2C, 2, 0.10, 0.05, 0.005, 0.0075, 0.012, 0, 0, 0, 0, 0")
 w("    4, DBUSER, 2L75x75x9     , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L, 2, 0.075, 0.075, 0.009, 0.009, 0.012, 0, 0, 0, 0, 0")
-w("    5, DBUSER, BRG-STIFF     , CC, 0, 0, 0, 0, 0, 0, YES, NO, SB, 2, 0.60, 0.35, 0, 0, 0, 0, 0, 0, 0, 0\n")
-w("*THICKNESS\n; iTHK, TYPE, iSUB, bSAME, THIK-IN, THIK-OUT, bOFFSET, OFFTYPE, VALUE")
-w(f"    1, VALUE, 1, YES, {T_SLAB}, 0, NO, 0, 0\n")
+w("    6, DBUSER, RIGID-LINK    , CC, 0, 0, 0, 0, 0, 0, YES, NO, SB, 2, 1.00, 1.00, 0, 0, 0, 0, 0, 0, 0, 0\n")
+w("*THICKNESS\n; iTHK, TYPE, bSAME, THIK-IN, THIK-OUT, bOFFSET, OFFTYPE, VALUE")
+w(f"    1, VALUE, YES, {T_SLAB}, 0, NO, 0, 0\n")
 w("*NODE\n; iNO, X, Y, Z")
 for n, (x, y, z) in nodes.items():
     w(f"   {n}, {x:.4f}, {y:.4f}, {z:.5f}")
@@ -213,10 +223,6 @@ w("")
 w("*CONSTRAINT\n; NODE_LIST, CONST(Dx,Dy,Dz,Rx,Ry,Rz), GROUP")
 w(f"   {' '.join(map(str, SUP_FIX))}, 111000,     ; perletakan FIXED (x=0)")
 w(f"   {' '.join(map(str, SUP_MOV))}, 011000,     ; perletakan MOVED (x=30) + lateral stopper\n")
-w("*RIGIDLINK\n; M-NODE, DOF, S-NODE LIST, GROUP")
-for m, sl in rigid.items():
-    w(f"   {m}, 111111, {' '.join(map(str, sl))},")
-w("")
 
 # ---- load case
 CASES = [
@@ -241,7 +247,7 @@ CASES = [
 ]
 w("*STLDCASE\n; LCNAME, LCTYPE, DESC")
 for n, t, d in CASES:
-    w(f"   {n}, {t}, {d}")
+    w(f"   {n}, {t}, {d.replace(',', ' -')}")
 w("")
 
 def pres_block(items, direc):
@@ -281,7 +287,7 @@ slab, ma_asp, bar, walk = dl_parts()
 
 # MS_STL
 begin("MS_STL")
-w("*SELFWEIGHT\n; X, Y, Z, GROUP\n   0, 0, -1,\n")
+w("*SELFWEIGHT, 0, 0, -1, \n")
 w(pres_block([(e, -Q_BONDECK) for e in E_PLATE.values()], "GZ"))
 w(beam_block([(e, "GZ", -q) for e, q in walk.items()]))
 # MS_CON
@@ -350,7 +356,7 @@ begin("EWL_NY"); w(beam_block([(e, "GY", -W_EWL) for e in g4] + [(e, "GZ", c_ewl
 # EQ  = Cs x (MS + aspal)
 for name, d, sw in (("EQ_X", "GX", "%s, 0, 0" % CS_EQ), ("EQ_Y", "GY", "0, %s, 0" % CS_EQ)):
     begin(name)
-    w(f"*SELFWEIGHT\n; X, Y, Z, GROUP\n   {sw},\n")
+    w(f"*SELFWEIGHT, {sw}, \n")
     w(pres_block([(e, CS_EQ * (slab[e] + Q_BONDECK + ma_asp[e])) for e in E_PLATE.values()], d))
     w(con_block({n: ((CS_EQ * f, 0, 0) if d == "GX" else (0, CS_EQ * f, 0)) for n, f in bar.items()}))
     w(beam_block([(e, d, CS_EQ * q) for e, q in walk.items()]))
@@ -360,9 +366,9 @@ begin("EUN")
 w(f"*SYSTEMPER\n; TEMPER, GROUP\n   {DT_UN},\n")
 
 # ---------------------------------------------------------------- KOMBINASI SNI 1725:2016
-w("*LOADCOMB\n; NAME=NAME, KIND, ACTIVE, bES, iTYPE, DESC, iSERV-TYPE, nLCOMTYPE, nSEISTYPE\n;      ANAL1, LCNAME1, FACT1, ...")
+w("*LOADCOMB\n; NAME=NAME, KIND, ACTIVE, bES, iTYPE, DESC, iSERV-TYPE, nLCOMTYPE\n;      ANAL1, LCNAME1, FACT1, ...")
 def comb(name, desc, terms, itype=0):
-    w(f"   NAME={name}, GEN, ACTIVE, 0, {itype}, {desc}, 0, 0, 0")
+    w(f"   NAME={name}, GEN, ACTIVE, 0, {itype}, {desc}, 0, 0")
     w("        " + ", ".join(f"{a}, {n}, {f}" for a, n, f in terms))
 LL = ["TD_M1", "TD_M2", "TD_V", "TT_M", "TT_V", "TT_E"]
 comb("ENV_LL", "Envelope TD/TT", [("ST", c, 1.0) for c in LL], itype=1)

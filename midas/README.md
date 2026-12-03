@@ -26,5 +26,5 @@ Kombinasi: ENV_LL, Kuat I–V, Ekstrem I (100/30), Layan I, Layan II, LENDUTAN-L
 1. **Gempa:** Csm/R = 0,32 adalah asumsi. Ganti `CS_EQ` dengan nilai dari data situs (SNI 2833, peta gempa 2017).
 2. **Beban hidup hanya mengikuti SNI.** Untuk jalan hauling tambang, cek juga dump truck aktual (misalnya HD785) sebagai beban khusus.
 3. **Luas barier** diasumsikan ± 0,45 m², dan berat walkway 0,80 kN/m'.
-4. **Pelat** dimodelkan dengan tebal 300 mm seragam untuk kekakuan. Tambahan crown hanya dihitung sebagai beban. Komposit jangka panjang (3n) tidak dimodelkan.
+4. **Hubungan girder dengan lantai, diafragma, strut, dan elastomer** memakai batang kaku vertikal (SB 1×1 m, material DUMMY tanpa berat) sebagai pengganti rigid link. **Pelat** dimodelkan dengan tebal 300 mm seragam untuk kekakuan. Tambahan crown hanya dihitung sebagai beban. Komposit jangka panjang (3n) tidak dimodelkan.
 5. **Elevasi diafragma:** batang atas di 150 mm di bawah flens atas, batang bawah di 150 mm di atas flens bawah. Jarak gusset 2L/2U = 12 mm.
