@@ -363,7 +363,7 @@ for name, d, sw in (("EQ_X", "GX", "%s, 0, 0" % CS_EQ), ("EQ_Y", "GY", "0, %s, 0
 
 # EUn
 begin("EUN")
-w(f"*SYSTEMPER\n; TEMPER, GROUP\n   {DT_UN},\n")
+w(f"*SYSTEMPER, {DT_UN}, \n")
 
 # ---------------------------------------------------------------- KOMBINASI SNI 1725:2016
 w("*LOADCOMB\n; NAME=NAME, KIND, ACTIVE, bES, iTYPE, DESC, iSERV-TYPE, nLCOMTYPE\n;      ANAL1, LCNAME1, FACT1, ...")
