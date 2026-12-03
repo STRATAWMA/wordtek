@@ -27,7 +27,7 @@ Kombinasi: ENV_LL, Kuat I–V, Ekstrem I (100/30), Layan I, Layan II, LENDUTAN-L
 - **Node girder** ada di titik berat penampang (1,132 m di bawah sisi atas).
 - **Lantai** memakai elemen pelat di bidang tengah. Hubungannya ke girder memakai `*RIGIDLINK` (aksi komposit lewat stud).
 - **Diafragma** memakai rigid link dari titik berat girder ke elevasi batang atas/bawah. **Bracket walkway** juga memakai rigid link ke sisi atas dan web G1.
-- **Perletakan** memakai bearing stiffener (batang kaku tanpa berat) dari girder ke bawah flens bawah.
+- **Perletakan:** titik elastomer di bawah flens bawah adalah master `*RIGIDLINK`, sedangkan node girder di atasnya menjadi slave. Tidak ada batang dummy.
 - **Beban merata** pada pelat diubah menjadi `*CONLOAD` di node. Beban walkway memakai `*BEAMLOAD` pada rangka U100.
 - **Kombinasi** dibuat eksplisit untuk setiap kasus TD/TT (64 kombinasi, KIND = STEEL), tanpa envelope bersarang.
 

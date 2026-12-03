@@ -91,12 +91,12 @@ for x in DIA_X:                                       # diafragma V 2L120x120x11
         elem("BEAM", 2, 2, (B[g], m), grp); elem("BEAM", 2, 2, (m, B[g + 1]), grp)
         elem("BEAM", 2, 2, (T[g], m), grp); elem("BEAM", 2, 2, (T[g + 1], m), grp)
 
-SUP_FIX, SUP_MOV = [], []                             # elastomer 600x350x45 di bawah flens bawah
+SUP_FIX, SUP_MOV, SUPM = [], [], {}                             # elastomer 600x350x45 di bawah flens bawah
 for x, lst in ((0.0, SUP_FIX), (L, SUP_MOV)):
     k = XS.index(x)
     for g in range(4):
         b = node(x, GY[g], zc(x) - H_G)
-        elem("BEAM", 4, 5, (G[g, k], b), "BEARING-STIFFENER")
+        SUPM[G[g, k]] = b                             # titik perletakan = master rigid link
         lst.append(b)
 
 WN, E_WLONG = {}, []                                  # walkway kiri (G1)
@@ -258,14 +258,12 @@ w("    1, STEEL, SM490YA , 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005
 w("    2, STEEL, SS400   , 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 76.98, 7.85")
 w("; beton fc'30: E = 4700 akar(30) = 25743 MPa; berat diinput di MS-BETON (DEN=0)")
 w("    3, CONC , FC30    , 0, 0, , C, NO, 0.05, 2, 2.5743e+007, 0.2, 1.0000e-005, 0, 2.549")
-w("; bearing stiffener 2 x PL20 + web, kaku, tanpa berat")
-w("    4, STEEL, STIFFENER, 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 0, 0\n")
+w("")
 w("*SECTION\n; iSEC, TYPE, SNAME, [OFFSET], bSD, bWE, SHAPE, [DATA]")
 w("   1, DBUSER    , WB1900x350/600    , CC, 0, 0, 0, 0, 0, 0, YES, NO, H  , 2, 1.9, 0.35, 0.014, 0.020, 0.6, 0.028, 0, 0, 0, 0")
 w("   2, DBUSER    , 2L120x120x11      , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L , 2, 0.12, 0.12, 0.011, 0.011, 0.012, 0, 0, 0, 0, 0")
 w("   3, DBUSER    , 2U100x50x5x7.5    , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2C , 2, 0.10, 0.05, 0.005, 0.0075, 0.012, 0, 0, 0, 0, 0")
 w("   4, DBUSER    , 2L75x75x9         , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L , 2, 0.075, 0.075, 0.009, 0.009, 0.012, 0, 0, 0, 0, 0")
-w("   5, DBUSER    , BEARING-STIFF     , CC, 0, 0, 0, 0, 0, 0, YES, NO, H  , 2, 0.6, 0.35, 0.014, 0.020, 0.35, 0.020, 0, 0, 0, 0")
 w("   6, DBUSER    , U100x50x5x7.5     , CC, 0, 0, 0, 0, 0, 0, YES, NO, C  , 2, 0.10, 0.05, 0.005, 0.0075, 0.05, 0.0075, 0, 0, 0, 0")
 w("   7, DBUSER    , L70x70x6          , CC, 0, 0, 0, 0, 0, 0, YES, NO, L  , 2, 0.07, 0.07, 0.006, 0.006, 0, 0, 0, 0, 0, 0\n")
 w("*THICKNESS\n; iTHK, TYPE, bSAME, THIK-IN, THIK-OUT, bOFFSET, OFFTYPE, VALUE")
@@ -284,8 +282,10 @@ w("\n*CONSTRAINT\n; NODE_LIST, CONST(Dx,Dy,Dz,Rx,Ry,Rz), GROUP")
 w(f"   {' '.join(map(str, SUP_FIX))}, 111000, ")
 w(f"   {' '.join(map(str, SUP_MOV))}, 011000, ")
 w("; x=0 FIXED (Detail 1) | x=30 MOVED (Detail Anchor) + lateral stopper EL45x600x350\n")
+# di perletakan: node elastomer jadi master, node girder & node lain jadi slave
+RL = [(SUPM.get(m, m), sl) for m, sl in rlinks] + [(b, g) for g, b in SUPM.items()]
 w("*RIGIDLINK\n; iNO, MASTER_NODE, DOF, S_NODE_LIST, GROUP")
-for i, (m, s) in enumerate(rlinks, 1): w(f"   {i}, {m}, 111111, {s}, ")
+for i, (m, sl) in enumerate(RL, 1): w(f"   {i}, {m}, 111111, {sl}, ")
 w("\n*STLDCASE\n; LCNAME, LCTYPE, DESC")
 for c in C: w(f"   {c.name:9s}, {c.typ}, {c.desc}")
 w("")
@@ -341,7 +341,7 @@ w("\n*ENDDATA")
 with open("B30_Kohong.mct", "w", newline="\r\n") as f:
     f.write("\n".join(o) + "\n")
 print(f"simpul {len(nodes)}, batang {sum(1 for e in elems if e[1]=='BEAM')}, pelat {len(E_PLATE)}, "
-      f"rigid link {len(rlinks)}, kasus {len(C)}, kombinasi {len(combs)}, YG {YG:.4f}")
+      f"rigid link {len(rlinks) + len(SUPM)}, kasus {len(C)}, kombinasi {len(combs)}, YG {YG:.4f}")
 for c in C:
     F = [sum(v[i] for v in c.nl.values()) for i in range(3)]
     for e, d, q in c.bl:
