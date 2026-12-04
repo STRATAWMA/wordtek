@@ -27,6 +27,27 @@
 ; K-350 -> fc' = 29.05 MPa, Ec = 4700 akar(fc') = 25332 MPa; berat pelat diinput di MS-BETON (DEN=0)
     3, CONC , K350    , 0, 0, , C, NO, 0.05, 2, 2.5332e+07, 0.2, 1.0000e-005, 0, 2.549
 
+; ---- Fy desain sesuai JIS G3106 / G3101 (satuan sementara TONF-MM, format sama dgn A80)
+*UNIT
+; FORCE, LENGTH, HEAT, TEMPER
+   TONF, MM, BTU, C
+
+*DGN-MATL
+; iMAT, TYPE, MNAME, 2, ELAST, POISN, FU, FY1..FY6, AFT, AFT2, AFT3, FY, AFV..
+; SM490YA/YB: t<=16 365 | 16<t<=40 355 | 40<t<=100 325 MPa ; Fu 490 MPa
+    1, STEEL, SM490YA           , 2, 2.0394e+001,   0.3, 0.0499660944, 0.0372196418, 0.0361999256, 0.0331407769, 0.0331407769, 0.0331407769, 0.0331407769, 16, 40, 100, 0.0361999256, 0, 0, 0, 0, 2, 0, , , , 0, 0,NO,0.0000e+000,     0,, 0, 0,0, 0, 0,0, 0, 0,0, 0, 0,0, 0, 0,0
+; SS400: t<=16 245 | 16<t<=40 235 | >40 215 MPa ; Fu 400 MPa
+    2, STEEL, SS400             , 2, 2.0394e+001,   0.3, 0.0407886485, 0.0249830472, 0.0239633310, 0.0219238986, 0.0219238986, 0.0219238986, 0.0219238986, 16, 40, 100, 0.0239633310, 0, 0, 0, 0, 2, 0, , , , 0, 0,NO,0.0000e+000,     0,, 0, 0,0, 0, 0,0, 0, 0,0, 0, 0,0, 0, 0,0
+
+*DGN-STEEL
+; CODE=CODE, bBRACED, bDEFLECT, iWTL
+   CODE=AASHTO-LRFD12, YES, YES, 0
+   0, 0, 0, 0, 0
+
+*UNIT
+; FORCE, LENGTH, HEAT, TEMPER
+   KN, M, BTU, C
+
 *SECTION
 ; iSEC, TYPE, SNAME, [OFFSET], bSD, bWE, SHAPE, [DATA]   (girder: offset CT = node di sisi atas flens atas)
    1, DBUSER    , WB1500x300x12x14      , CT, 0, 0, 0, 0, 0, 0, YES, NO, H  , 2, 1.5, 0.3, 0.012, 0.014, 0.3, 0.014, 0, 0, 0, 0

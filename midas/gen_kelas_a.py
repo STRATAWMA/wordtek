@@ -370,9 +370,6 @@ def write(key, nk=False, dgn=False, fname=None, tag=""):
     return M
 
 if __name__ == "__main__":
-    for k in ("A30", "A20"): write(k)
-    # ---- SOLUSI
-    CFG["A20"]["DOUBLE_MID_END"] = True          # bay lateral stopper A20: 2L120x120x8 + 2L60x60x6 (seperti A30)
-    for k in ("A30", "A20"):
-        write(k, dgn=True, fname=f"{k}_DELIMA_SOLUSI.mct", tag=" - SOLUSI (Fy JIS + stopper 2L)")
-        write(k, nk=True, dgn=True, fname=f"{k}_DELIMA_KONSTRUKSI.mct", tag=" - TAHAP PENGECORAN (BAJA SAJA)")
+    # model penuh untuk laporan analisa: Fy JIS (DGN-MATL) + bay lateral stopper A20 = 2L120/2L60 (seperti A30)
+    CFG["A20"]["DOUBLE_MID_END"] = True
+    for k in ("A30", "A20"): write(k, dgn=True)
