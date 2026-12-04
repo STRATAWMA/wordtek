@@ -62,11 +62,11 @@ P_EWS, W_EWL = 2.4, 1.46
 CS_EQ = 0.40                                           # ASUMSI Csm/R - Papua, WAJIB diganti dgn data situs (SNI 2833)
 DT_UN = 12.5
 
-def build(key):
+def build(key, nk=False):
     c = CFG[key]; LG, OVH = c["LG"], c["OVH"]; L = LG - 2 * OVH
     def zc(xg): return c["CAMBER"] * (1 - (2 * xg / LG - 1) ** 2)       # xg dari ujung girder
     xs = {round(i * 0.5, 3) for i in range(int(2 * LG) + 1)} | {round(x, 3) for x in c["DIA"]} | {OVH, LG - OVH}
-    XS = sorted(xs)
+    XS = sorted(xs) if not nk else sorted({0.0, LG} | {round(x, 3) for x in c["DIA"]})
     nodes, elems, groups, RLM = {}, [], {}, {}
     def node(x, y, z):
         n = len(nodes) + 1; nodes[n] = (round(x - OVH, 4), y, z); return n          # X global: 0 di perletakan kiri
@@ -84,11 +84,13 @@ def build(key):
             si = seg_id((XS[k] + XS[k + 1]) / 2)
             EG[g].append(elem("BEAM", 1, 1 + si, (G[g, k], G[g, k + 1]), "GIRDER"))
     # pelat lantai di bidang tengah
-    D = {(j, k): node(x, y, zc(x) + T_SLAB / 2) for j, y in enumerate(YD) for k, x in enumerate(XS)}
-    for g, y in enumerate(GY):
-        for k in range(len(XS)): link(G[g, k], D[YD.index(y), k])
-    EP = {(j, k): elem("PLATE", 3, 1, (D[j, k], D[j, k + 1], D[j + 1, k + 1], D[j + 1, k]), "LANTAI")
-          for j in range(len(YD) - 1) for k in range(len(XS) - 1)}
+    D, EP = {}, {}
+    if not nk:
+        D = {(j, k): node(x, y, zc(x) + T_SLAB / 2) for j, y in enumerate(YD) for k, x in enumerate(XS)}
+        for g, y in enumerate(GY):
+            for k in range(len(XS)): link(G[g, k], D[YD.index(y), k])
+        EP = {(j, k): elem("PLATE", 3, 1, (D[j, k], D[j, k + 1], D[j + 1, k + 1], D[j + 1, k]), "LANTAI")
+              for j in range(len(YD) - 1) for k in range(len(XS) - 1)}
     nsec = len(c["SEG"])
     S_L120, S_L60, S_2L120, S_2L60 = nsec + 1, nsec + 2, nsec + 3, nsec + 4
     STOP = []
@@ -117,7 +119,7 @@ def build(key):
     RL = {}
     for m, sl in RLM.items(): RL.setdefault(SUP.get(m, m), []).extend(sl)
     for g, b in SUP.items(): RL.setdefault(b, []).append(g)
-    return dict(c=c, L=L, LG=LG, OVH=OVH, XS=XS, nodes=nodes, elems=elems, groups=groups, RL=RL, G=G, EG=EG,
+    return dict(nk=nk, c=c, L=L, LG=LG, OVH=OVH, XS=XS, nodes=nodes, elems=elems, groups=groups, RL=RL, G=G, EG=EG,
                 D=D, EP=EP, SUP=list(SUP.values()), STOP=STOP, secs=(S_L120, S_L60, S_2L120, S_2L60))
 
 class Case:
@@ -212,6 +214,35 @@ def loads(M):
     case("EUN-TURUN", "T", f"Suhu seragam turun -{DT_UN} C").temp = -DT_UN
     return C, q_ews
 
+def lever_share(qf, y0, y1, n=4000):
+    s = [0.0] * NG; dy = (y1 - y0) / n
+    for i in range(n):
+        y = y0 + (i + 0.5) * dy
+        if y <= GY[0]: f = {0: 1.0}
+        elif y >= GY[-1]: f = {NG - 1: 1.0}
+        else:
+            g = max(i_ for i_ in range(NG - 1) if GY[i_] <= y); t = (y - GY[g]) / SG; f = {g: 1 - t, g + 1: t}
+        for g, v in f.items(): s[g] += qf(y) * v * dy
+    return s
+
+Q_PEKERJA = 1.5          # beban kerja saat pengecoran (sementara), kPa
+def loads_nk(M):
+    C = []
+    c = Case("MS-BAJA", "D", "Berat sendiri girder + diafragma (baja saja)"); c.sw = (0, 0, -1); C.append(c)
+    crown = lambda y: CROSSFALL * (3.5 - abs(y - Y_CROWN)) if Y_CW[0] <= y <= Y_CW[1] else 0.0
+    for name, typ, desc, qf in (
+        ("BETON-BASAH", "D", "Pelat basah 250 mm + crown 2% dipikul baja saja (lever rule)", lambda y: T_SLAB * GC + GC * crown(y)),
+        ("PEKERJA", "L", "Beban kerja pengecoran 1.5 kPa (sementara)", lambda y: Q_PEKERJA)):
+        sh = lever_share(qf, *Y_DECK); c = Case(name, typ, desc)
+        c.bl = [(e, "GZ", -sh[g]) for g in range(NG) for e in M["EG"][g]]; C.append(c)
+    return C, 0.0
+
+def combos_nk():
+    return [("KONSTRUKSI", "STRENGTH", [("MS-BAJA", 1.25), ("BETON-BASAH", 1.25), ("PEKERJA", 1.5)]),
+            ("KONSTRUKSI MAX", "STRENGTH", [("MS-BAJA", 1.4), ("BETON-BASAH", 1.4), ("PEKERJA", 1.4)]),
+            ("LENDUTAN COR", "SERVICE", [("MS-BAJA", 1), ("BETON-BASAH", 1)]),
+            ("LENDUTAN COR PEKERJA", "SERVICE", [("MS-BAJA", 1), ("BETON-BASAH", 1), ("PEKERJA", 1)])]
+
 def combos():
     LL = ["TD-M1", "TD-M2", "TD-V", "TT-M", "TT-V", "TT-E"]
     DLu = [("MS-BAJA", 1.1), ("MS-BETON", 1.3), ("MA", 2.0)]; DLs = [("MS-BAJA", 1), ("MS-BETON", 1), ("MA", 1)]
@@ -241,12 +272,14 @@ def rng(ids):
         out.append(f"{ids[i]}to{ids[j]}" if j > i else str(ids[i])); i = j + 1
     return " ".join(out)
 
-def write(key):
-    M = build(key); c = M["c"]; C, q_ews = loads(M); CB = combos()
+def write(key, nk=False, dgn=False, fname=None, tag=""):
+    M = build(key, nk); c = M["c"]
+    C, q_ews = loads_nk(M) if nk else loads(M)
+    CB = combos_nk() if nk else combos()
     S_L120, S_L60, S_2L120, S_2L60 = M["secs"]
     o = []; w = o.append
     w("; ====================================================================")
-    w(f"; {c['judul']}")
+    w(f"; {c['judul']}{tag}")
     w(f"; Girder {c['LG']:.1f} m, CL perletakan {M['L']:.1f} m | 6 girder @1600 SM490YA | diafragma Λ L120/L60 SS400")
     w(f"; Lantai 9600 (parapet+trotoar 1000+jalan 7000+trotoar 1000+parapet), t=250 K-350 | camber {c['CAMBER']*1000:.0f} mm")
     w("; SNI 1725-2016 / SNI T-03-2005 / SNI 2833-2016 | JALANKAN DI MODEL KOSONG (File > New Project)")
@@ -260,6 +293,18 @@ def write(key):
     w("    2, STEEL, SS400   , 0, 0, , C, NO, 0.02, 2, 2.0000e+008, 0.3, 1.2000e-005, 76.98, 7.85")
     w(f"; K-350 -> fc' = {FC:.2f} MPa, Ec = 4700 akar(fc') = {EC/1000:.0f} MPa; berat pelat diinput di MS-BETON (DEN=0)")
     w(f"    3, CONC , K350    , 0, 0, , C, NO, 0.05, 2, {EC:.4e}, 0.2, 1.0000e-005, 0, 2.549\n")
+    if dgn:
+        t = lambda mpa: f"{mpa / 9806.65:.10f}"
+        w("; ---- Fy desain sesuai JIS G3106 / G3101 (satuan sementara TONF-MM, format sama dgn A80)")
+        w("*UNIT\n; FORCE, LENGTH, HEAT, TEMPER\n   TONF, MM, BTU, C\n")
+        w("*DGN-MATL\n; iMAT, TYPE, MNAME, 2, ELAST, POISN, FU, FY1..FY6, AFT, AFT2, AFT3, FY, AFV..")
+        w("; SM490YA/YB: t<=16 365 | 16<t<=40 355 | 40<t<=100 325 MPa ; Fu 490 MPa")
+        tail = ", 0, 0, 0, 0, 2, 0, , , , 0, 0,NO,0.0000e+000,     0,, 0, 0,0, 0, 0,0, 0, 0,0, 0, 0,0, 0, 0,0"
+        w(f"    1, STEEL, SM490YA           , 2, 2.0394e+001,   0.3, {t(490)}, {t(365)}, {t(355)}, {t(325)}, {t(325)}, {t(325)}, {t(325)}, 16, 40, 100, {t(355)}" + tail)
+        w("; SS400: t<=16 245 | 16<t<=40 235 | >40 215 MPa ; Fu 400 MPa")
+        w(f"    2, STEEL, SS400             , 2, 2.0394e+001,   0.3, {t(400)}, {t(245)}, {t(235)}, {t(215)}, {t(215)}, {t(215)}, {t(215)}, 16, 40, 100, {t(235)}" + tail)
+        w("\n*DGN-STEEL\n; CODE=CODE, bBRACED, bDEFLECT, iWTL\n   CODE=AASHTO-LRFD12, YES, YES, 0\n   0, 0, 0, 0, 0\n")
+        w("*UNIT\n; FORCE, LENGTH, HEAT, TEMPER\n   KN, M, BTU, C\n")
     w("*SECTION\n; iSEC, TYPE, SNAME, [OFFSET], bSD, bWE, SHAPE, [DATA]   (girder: offset CT = node di sisi atas flens atas)")
     for i, (x0, x1, H, Bt, tt, tw, Bb, tb, nm) in enumerate(c["SEG"], 1):
         w(f"   {i}, DBUSER    , {nm:22s}, CT, 0, 0, 0, 0, 0, 0, YES, NO, H  , 2, {H}, {Bt}, {tw}, {tt}, {Bb}, {tb}, 0, 0, 0, 0")
@@ -267,13 +312,13 @@ def write(key):
     w(f"   {S_L60}, DBUSER    , L60x60x6              , CC, 0, 0, 0, 0, 0, 0, YES, NO, L  , 2, 0.06, 0.06, 0.006, 0.006, 0, 0, 0, 0, 0, 0")
     w(f"   {S_2L120}, DBUSER    , 2L120x120x8           , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L , 2, 0.12, 0.12, 0.008, 0.008, 0.012, 0, 0, 0, 0, 0")
     w(f"   {S_2L60}, DBUSER    , 2L60x60x6             , CC, 0, 0, 0, 0, 0, 0, YES, NO, 2L , 2, 0.06, 0.06, 0.006, 0.006, 0.012, 0, 0, 0, 0, 0\n")
-    w(f"*THICKNESS\n; iTHK, TYPE, bSAME, THIK-IN, THIK-OUT, bOFFSET, OFFTYPE, VALUE\n    1, VALUE, YES, {T_SLAB}, 0,  NO, 0, 0\n")
+    if not nk: w(f"*THICKNESS\n; iTHK, TYPE, bSAME, THIK-IN, THIK-OUT, bOFFSET, OFFTYPE, VALUE\n    1, VALUE, YES, {T_SLAB}, 0,  NO, 0, 0\n")
     w("*NODE\n; iNO, X, Y, Z   (X=0 di as perletakan kiri; Z memuat camber)")
     for n, (x, y, z) in M["nodes"].items(): w(f"   {n}, {x:.4f}, {y:.4f}, {z:.5f}")
     w("\n*ELEMENT\n; iEL, TYPE, iMAT, iPRO, iN1, iN2, ANGLE, iSUB")
     for e, k, mt, p, ns in M["elems"]:
         if k == "BEAM": w(f"   {e}, BEAM  , {mt}, {p}, {ns[0]}, {ns[1]}, 0, 0")
-    w("\n*ELEMENT\n; iEL, TYPE, iMAT, iPRO, iN1, iN2, iN3, iN4, iSUB, iWID, LCAXIS")
+    if not nk: w("\n*ELEMENT\n; iEL, TYPE, iMAT, iPRO, iN1, iN2, iN3, iN4, iSUB, iWID, LCAXIS")
     for e, k, mt, p, ns in M["elems"]:
         if k == "PLATE": w(f"   {e}, PLATE , {mt}, {p}, {ns[0]}, {ns[1]}, {ns[2]}, {ns[3]}, 1, 0, 0")
     w("\n*GROUP\n; NAME, NODE_LIST, ELEM_LIST, PLANE_TYPE")
@@ -304,10 +349,10 @@ def write(key):
         w("")
     w("*LOADCOMB\n; NAME=NAME, KIND, ACTIVE, bES, iTYPE, DESC, iSERV-TYPE, nLCOMTYPE")
     for n, a, t in CB:
-        w(f"   NAME={n}, STEEL, {a}, 0, 0, SNI 1725-2016 Tabel 1, 0, 0")
+        w(f"   NAME={n}, STEEL, {a}, 0, 0, {'Tahap pengecoran (AASHTO 3.4.2.1)' if nk else 'SNI 1725-2016 Tabel 1'}, 0, 0")
         for i in range(0, len(t), 5): w("        " + ", ".join(f"ST, {a_}, {f_}" for a_, f_ in t[i:i + 5]))
     w("\n*ENDDATA")
-    fn = f"{key}_DELIMA.mct"
+    fn = fname or f"{key}_DELIMA.mct"
     with open(fn, "w", newline="\r\n") as f: f.write("\n".join(o) + "\n")
     # rekap
     def L_(e):
@@ -326,3 +371,8 @@ def write(key):
 
 if __name__ == "__main__":
     for k in ("A30", "A20"): write(k)
+    # ---- SOLUSI
+    CFG["A20"]["DOUBLE_MID_END"] = True          # bay lateral stopper A20: 2L120x120x8 + 2L60x60x6 (seperti A30)
+    for k in ("A30", "A20"):
+        write(k, dgn=True, fname=f"{k}_DELIMA_SOLUSI.mct", tag=" - SOLUSI (Fy JIS + stopper 2L)")
+        write(k, nk=True, dgn=True, fname=f"{k}_DELIMA_KONSTRUKSI.mct", tag=" - TAHAP PENGECORAN (BAJA SAJA)")

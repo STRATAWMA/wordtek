@@ -37,3 +37,16 @@ Mnc_LTB = 0,829 x Rpc x Myc = 3.004 kNm -> rasio 0,74  OK
 - **Fy material:** SM490YA/YB = **365 MPa** (t ≤ 16 mm) atau **355 MPa** (16 < t ≤ 40). Saat ini MIDAS memakai 325 MPa. Ubah di Design > Steel Design > *Modify Steel Material*: A30 = 365, A20 = 355.
 - **Cek girder:** pakai cek komposit (hitungan di atas, atau *Composite Steel Girder Design* di MIDAS). Jangan pakai interaksi P + M baja telanjang.
 - **Jangan** mengubah K, Lb, atau faktor beban, dan jangan mematikan kombinasi EKSTREM, hanya agar hasilnya OK.
+
+## 5. File MCT solusi
+| File | Isi | Cara pakai |
+|---|---|---|
+| `A30_DELIMA_SOLUSI.mct` | Model layan (komposit) + `*DGN-MATL` Fy JIS (SM490YA 365/355/325; SS400 245/235/215 menurut tebal) + `*DGN-STEEL` AASHTO-LRFD12 | Model kosong → Run → Analysis → Steel Code Check |
+| `A20_DELIMA_SOLUSI.mct` | sama, ditambah **bay stopper diafragma ujung memakai 2L120×120×8 + 2L60×60×6** | idem |
+| `A30_DELIMA_KONSTRUKSI.mct` / `A20_DELIMA_KONSTRUKSI.mct` | Tahap pengecoran: baja saja + beton basah (lever rule) + pekerja 1,5 kPa. **Batang girder dipotong tepat di titik diafragma**, sehingga Lb = jarak diafragma (cek LTB baja telanjang valid) | Kombinasi KONSTRUKSI (1,25 DC + 1,5 pekerja) dan LENDUTAN COR |
+| `cek_komposit_acs.py` | Membaca file .acs MIDAS dan menghitung rasio lentur komposit girder | `python cek_komposit_acs.py Girder_30_m.acs 365` |
+
+**Catatan:**
+- **Girder di model SOLUSI** tetap akan tampil rasio ±1,0 pada *Steel Code Check*. Ini karena cek baja telanjang P+M memang tidak berlaku untuk girder komposit. Keputusan aman/tidaknya diambil dari `cek_komposit_acs.py` (girder komposit) dan model KONSTRUKSI (girder baja saja).
+- **Model KONSTRUKSI A20:** batang 3,0–6,5 m dan 13,5–17,0 m memakai penampang ujung (280×19) sampai ke diafragma. Ini konservatif, karena perubahan penampang ada di 6,0 / 14,0 m.
+- **Pelat dek baja SS400 (bekisting tetap)** belum dimasukkan karena tebalnya tidak tercantum di gambar.
