@@ -13,6 +13,8 @@ import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 def f(v, d=2):
     s = f"{v:,.{d}f}"; return s.replace(",", "X").replace(".", ",").replace("X", ".")
 L = G.L
+C0 = G.CAMBER * 1000                     # camber pabrikasi rencana (mm)
+C0S = f"{C0:.0f}"
 EI = G.ES * G.I_ST
 d5 = lambda w, EI_: 5 * w * L ** 4 / (384 * EI_) * 1000
 
@@ -34,19 +36,35 @@ LIM = L / 800 * 1000
 band3 = (35.13, 41.24)                       # kontur TAHAP 1+2+3 pada girder (pita kuning)
 band4 = (6.78, 8.36)                         # kontur TAHAP 4 SDL pada girder
 env3 = sum(MID[c][0] for c in ("CS1-GIRDER", "CS3-BONDECK", "CS3-BETON-BASAH")) + MID["CS2-DIAF-WALK"][3][1]
-env_final = 50 - env3 - SDL["TAHAP 4 SDL"]
+env_final = C0 - env3 - SDL["TAHAP 4 SDL"]
 mid = {r[0]: r for r in G.rows if r[1] == 12.5}
+
+# ------------------------------------------------ profil camber sepanjang bentang (manual)
+fig, axs = plt.subplots(1, 2, figsize=(14, 5.2), sharey=True)
+for ax, g in zip(axs, (1, 2)):
+    rr = [r_ for r_ in G.rows if r_[0] == g]; X = [r_[1] for r_ in rr]
+    for k, lab, col in ((lambda r_: r_[2], f"0. Camber pabrikasi {C0S} mm", "#444"),
+                        (lambda r_: r_[2]-r_[3], "1. Girder di-erect", "#1f77b4"),
+                        (lambda r_: r_[2]-r_[3]-r_[4], "2. + Diafragma & walkway", "#2ca02c"),
+                        (lambda r_: r_[2]-r_[3]-r_[4]-r_[5], "3. + Bondeck & beton basah", "#ff7f0e"),
+                        (lambda r_: r_[2]-r_[3]-r_[4]-r_[5]-r_[7], "4. + Barier & MA (3n) = AKHIR", "#d62728")):
+        ax.plot(X, [k(r_) for r_ in rr], "-o", ms=3, label=lab, color=col)
+    ax.axhline(0, color="k", lw=.8); ax.grid(alpha=.3); ax.set_xlabel("x (m)")
+    ax.set_title(f"Profil camber G{g} ({'gelagar tepi, sisi walkway' if g == 1 else 'gelagar dalam'})")
+axs[0].set_ylabel("Camber sisa (mm)"); axs[1].legend(fontsize=8, loc="lower center")
+plt.suptitle(f"Jembatan Girder B25 Ombak - Penurunan camber per tahap, camber rencana {C0S} mm (perhitungan manual)")
+plt.tight_layout(); plt.savefig("img/CAMBER_B25.png", dpi=120); plt.close()
 
 # ------------------------------------------------ grafik neraca camber di L/2
 tah = ["Pabrikasi", "Tahap 1\nerection", "Tahap 2\ndiafragma\n+walkway", "Tahap 3\nbeton basah", "Tahap 4\nbarier+MA\n(akhir)"]
-def seq(d): out = [50.0]; [out.append(out[-1] - x) for x in d]; return out
+def seq(d): out = [C0]; [out.append(out[-1] - x) for x in d]; return out
 g1 = seq([mid[1][3], mid[1][4], mid[1][5], mid[1][7]]); g2 = seq([mid[2][3], mid[2][4], mid[2][5], mid[2][7]])
 mx = seq([7.52, 4.44, 1.19 + 32.08, 8.36])
 fig, ax = plt.subplots(figsize=(10, 4.8))
 ax.plot(tah, g1, "-o", label="Hitungan tangan G1 (tepi)", color="#1f77b4")
 ax.plot(tah, g2, "-s", label="Hitungan tangan G2/G3 (dalam)", color="#2ca02c")
 ax.plot(tah, mx, "-^", label="MIDAS - batas atas (jumlah nilai maksimum)", color="#d62728")
-ax.fill_between([3, 4], [50 - band3[1], 50 - band3[1] - band4[1]], [50 - band3[0], 50 - band3[0] - band4[0]],
+ax.fill_between([3, 4], [C0 - band3[1], C0 - band3[1] - band4[1]], [C0 - band3[0], C0 - band3[0] - band4[0]],
                 color="orange", alpha=.25, label="MIDAS - rentang kontur girder")
 for xs_, ys in ((tah, g1), (tah, g2), (tah, mx)):
     for i, y in enumerate(ys): ax.annotate(f(y, 1), (i, y), textcoords="offset points", xytext=(6, 4), fontsize=7)
@@ -85,7 +103,7 @@ r.identitas({
  "Perangkat lunak": "MIDAS/Civil (analisis elastis linier 3D)",
  "Peraturan acuan": "SNI 1725:2016; SNI T-03-2005; SNI 2833:2016; SNI 2847:2019 (modulus beton); "
                     "AASHTO LRFD Bridge Design Specifications (lendutan dan camber)",
- "Status": "Revisi 0 - untuk review",
+ "Status": f"Revisi 1 - camber rencana {C0S} mm (permintaan klien; semula 50 mm)",
 })
 for part in r.doc.part.package.parts:
     if part.partname == "/word/media/image3.png": part._blob = open("img/cover_kiri.png", "rb").read()
@@ -97,12 +115,16 @@ r.h2("1.1 Latar Belakang")
 r.p("Jembatan Girder Kelas B Bentang 25 Meter - Ombak KM.6 merupakan jembatan gelagar baja komposit bentang "
     "tunggal dengan empat gelagar memanjang profil tersusun WB1400x325/550x14x20/28 mutu SM490YA, lantai beton "
     "bertulang tebal 300 mm di atas bondeck, serta jalur pejalan kaki (walkway) kantilever di satu sisi. Gelagar "
-    "difabrikasi dengan lawan lendut (camber) parabolik sebesar 50 mm di tengah bentang sesuai Diagram Chamber "
-    "Jembatan pada gambar GA-03.")
+    f"difabrikasi dengan lawan lendut (camber) parabolik. Gambar GA-03 menetapkan 50 mm di tengah bentang; "
+    f"atas permintaan klien camber rencana direvisi menjadi {C0S} mm, dan revisi laporan ini menggunakan nilai tersebut.")
 r.p("Camber diberikan agar setelah seluruh beban mati bekerja, profil memanjang jembatan berada pada elevasi "
     "rencana. Besar penurunan camber pada setiap tahap pelaksanaan bergantung pada urutan pemasangan dan pada "
     "kekakuan penampang yang aktif saat beban tersebut bekerja. Oleh karena itu penurunan camber perlu "
     "dihitung bertahap mengikuti metode erection yang direncanakan.")
+r.catatan("CATATAN REVISI 1", f"Camber rencana diubah dari 50 mm menjadi {C0S} mm atas permintaan klien. Lendutan setiap tahap "
+    "tidak bergantung pada besar camber, karena analisis bersifat elastis linier dan perbedaan geometri awal 20 mm pada bentang 25 m "
+    "tidak berpengaruh berarti. Karena itu hasil MIDAS dan perhitungan manual revisi 0 tetap berlaku. Yang berubah adalah camber "
+    "sisa pada setiap tahap, beserta kesimpulan dan rekomendasinya.")
 r.h2("1.2 Maksud dan Tujuan")
 r.poin_nomor([
  "Menghitung lendutan gelagar pada setiap tahap konstruksi: erection gelagar, pemasangan diafragma dan walkway, "
@@ -126,7 +148,7 @@ r.tabel(["Parameter", "Nilai", "Sumber"], [
  ["Barier beton", "lebar 500 mm, tinggi 1.310 mm, kedua sisi", "GA-08"],
  ["Walkway (sisi kiri)", "lebar 1.000 mm, bracket @ 2.500 mm", "GA-03, GA-06, GA-07"],
  ["Diafragma tipe V", "x = 0; 5; 10; 15; 20; 25 m (A1 dan C1)", "GA-03, GA-07"],
- ["Camber pabrikasi", "50 mm parabolik di tengah bentang", "GA-03"],
+ ["Camber pabrikasi", f"{C0S} mm parabolik di tengah bentang", "revisi klien (GA-03: 50 mm)"],
  ["Perletakan", "Elastomer; x = 0 jepit (fixed), x = 25 m gerak (moved)", "GA-08"],
 ], widths=[6.0, 7.0, 4.0], judul="Data geometri jembatan")
 r.h2("2.2 Material dan Properti Penampang")
@@ -181,7 +203,7 @@ r.p("Camber adalah lengkungan ke atas yang sengaja dibentuk pada gelagar saat fa
     "dibatasi terhadap kriteria kenyamanan. Camber sisa pada setiap titik dinyatakan sebagai:")
 r.rumus("Camber sisa (x) = Camber pabrikasi (x) - jumlah lendutan beban mati sampai tahap yang ditinjau (x)", bold=True)
 r.p("Profil camber pabrikasi berbentuk parabola dengan nilai nol di perletakan dan maksimum di tengah bentang:")
-r.rumus("c(x) = c0 x [1 - (2x/L - 1)^2],  dengan c0 = 50 mm dan L = 25 m")
+r.rumus("c(x) = c0 x [1 - (2x/L - 1)^2],  dengan c0 = " + C0S + " mm dan L = 25 m")
 r.h2("3.2 Lendutan Balok Sederhana")
 r.p("Untuk gelagar di atas dua perletakan sederhana yang memikul beban merata w, lendutan pada jarak x dari "
     "perletakan dan lendutan maksimum di tengah bentang adalah:")
@@ -234,7 +256,7 @@ r.p("Erection gelagar satu per satu tidak memerlukan model tersendiri. Pada Taha
 r.h2("4.2 Pemodelan")
 r.poin([
  "Gelagar dimodelkan sebagai elemen balok pada titik berat penampang. Elevasi titik simpul sudah memuat camber "
- "parabolik 50 mm.",
+ f"parabolik {C0S} mm.",
  "Diafragma tipe V dimodelkan sesuai Section A1/C1, dengan batang atas 160 mm di bawah sisi atas dan batang "
  "bawah 160 mm di atas sisi bawah gelagar, terhubung ke gelagar melalui rigid link.",
  "Bracket dan rangka walkway dimodelkan sebagai elemen balok sesuai Section B1 dan GA-04.",
@@ -264,12 +286,12 @@ r.h3("Tahap 4 - barier dan aspal (penampang komposit 3n)")
 r.rumus(f"w4 = (2 x 11,25 + 1,59 x 6,0) / 4 = {f(G.wsdl, 2)} kN/m per gelagar")
 r.rumus(f"d4 (G2) = 5 x {f(G.wsdl, 2)} x 25^4 / (384 x 2,0x10^8 x {f(G.I3[1], 5)}) = {f(mid[2][7], 1)} mm")
 r.tabel(["Tahap", "G1 (tepi, walkway)", "G2 / G3 (dalam)", "G4 (tepi)"],
- [["Camber pabrikasi", "50,0", "50,0", "50,0"],
-  ["Tahap 1 - erection gelagar"] + [f"-{f(mid[g][3],1)} -> {f(50-mid[g][3],1)}" for g in (1, 2, 4)],
-  ["Tahap 2 - diafragma + walkway"] + [f"-{f(mid[g][4],1)} -> {f(50-sum(mid[g][3:5]),1)}" for g in (1, 2, 4)],
-  ["Tahap 3 - bondeck + beton basah"] + [f"-{f(mid[g][5],1)} -> {f(50-sum(mid[g][3:6]),1)}" for g in (1, 2, 4)],
-  ["(saat pengecoran, + pekerja)"] + [f"-{f(mid[g][6],1)} -> {f(50-sum(mid[g][3:7]),1)}" for g in (1, 2, 4)],
-  ["Tahap 4 - barier + aspal (akhir)"] + [f"-{f(mid[g][7],1)} -> {f(50-sum(mid[g][3:6])-mid[g][7],1)}" for g in (1, 2, 4)]],
+ [["Camber pabrikasi", f(C0,1), f(C0,1), f(C0,1)],
+  ["Tahap 1 - erection gelagar"] + [f"-{f(mid[g][3],1)} -> {f(C0-mid[g][3],1)}" for g in (1, 2, 4)],
+  ["Tahap 2 - diafragma + walkway"] + [f"-{f(mid[g][4],1)} -> {f(C0-sum(mid[g][3:5]),1)}" for g in (1, 2, 4)],
+  ["Tahap 3 - bondeck + beton basah"] + [f"-{f(mid[g][5],1)} -> {f(C0-sum(mid[g][3:6]),1)}" for g in (1, 2, 4)],
+  ["(saat pengecoran, + pekerja)"] + [f"-{f(mid[g][6],1)} -> {f(C0-sum(mid[g][3:7]),1)}" for g in (1, 2, 4)],
+  ["Tahap 4 - barier + aspal (akhir)"] + [f"-{f(mid[g][7],1)} -> {f(C0-sum(mid[g][3:6])-mid[g][7],1)}" for g in (1, 2, 4)]],
  widths=[5.5, 3.8, 3.8, 3.8], judul="Camber sisa di tengah bentang - perhitungan manual (mm)", fs=9.5)
 r.gambar("img/CAMBER_B25.png", "Profil camber sisa sepanjang bentang per tahap - perhitungan manual", 16.5)
 
@@ -327,19 +349,20 @@ r.p("Camber sisa di tengah bentang disusun dari tiga sumber data: (a) perhitunga
     "ekstrem setiap kasus beban. Pada sumber (c), nilai ekstrem Tahap 1 dan 3 terjadi di ujung walkway yang "
     "turun lebih besar dari gelagar, sehingga hasilnya merupakan perkiraan paling konservatif.")
 r.tabel(["Tahap", "Manual G1", "Manual G2/G3", "MIDAS kontur gelagar", "MIDAS batas atas"], [
- ["Camber pabrikasi", "50,0", "50,0", "50,0", "50,0"],
- ["Setelah Tahap 1", f(g1[1],1), f(g2[1],1), f"{f(50-7.52,1)} s.d. {f(50-6.81,1)}", f(mx[1],1)],
+ ["Camber pabrikasi", f(C0,1), f(C0,1), f(C0,1), f(C0,1)],
+ ["Setelah Tahap 1", f(g1[1],1), f(g2[1],1), f"{f(C0-7.52,1)} s.d. {f(C0-6.81,1)}", f(mx[1],1)],
  ["Setelah Tahap 2", f(g1[2],1), f(g2[2],1), "-", f(mx[2],1)],
- ["Setelah Tahap 3", f(g1[3],1), f(g2[3],1), f"{f(50-band3[1],1)} s.d. {f(50-band3[0],1)}", f(mx[3],1)],
+ ["Setelah Tahap 3", f(g1[3],1), f(g2[3],1), f"{f(C0-band3[1],1)} s.d. {f(C0-band3[0],1)}", f(mx[3],1)],
  ["Saat pengecoran (+ pekerja, sementara)", f(g1[3]-mid[1][6],1), f(g2[3]-mid[2][6],1), "-", f(mx[3]-5.70,1)],
  ["Akhir (setelah Tahap 4)", f(g1[4],1), f(g2[4],1),
-  f"{f(50-band3[1]-band4[1],1)} s.d. {f(50-band3[0]-band4[0],1)}", f(mx[4],1)],
+  f"{f(C0-band3[1]-band4[1],1)} s.d. {f(C0-band3[0]-band4[0],1)}", f(mx[4],1)],
 ], widths=[5.2, 2.4, 2.6, 3.8, 3.0], judul="Camber sisa di tengah bentang x = 12,5 m (mm, positif = ke atas)", fs=9.5)
 r.gambar("img/neraca_camber.png", "Neraca camber di tengah bentang per tahap", 16)
 r.h2("7.1 Ujung Walkway")
 r.p("Pada model non-komposit, ujung luar bracket walkway mengalami lendutan yang lebih besar dari gelagar. "
     f"Kombinasi TAHAP 1+2 menghasilkan 32,43 mm dan TAHAP 1+2+3 menghasilkan 65,71 mm di simpul 354 "
-    f"(x = 11,25 m), sedangkan camber pabrikasi di titik tersebut {f(G.zc(11.25)*1000,1)} mm. Perbedaan "
+    f"(x = 11,25 m), sedangkan camber pabrikasi di titik tersebut {f(G.zc(11.25)*1000,1)} mm, sehingga elevasi ujung walkway "
+    f"setelah pengecoran berada {f(abs(G.zc(11.25)*1000-65.71),1)} mm {'di atas' if G.zc(11.25)*1000 > 65.71 else 'di bawah'} garis lurus. Perbedaan "
     "lendutan terhadap gelagar berasal dari puntir gelagar tepi G1 akibat beban walkway yang eksentris, yang "
     "pada kondisi non-komposit hanya ditahan oleh diafragma setiap 5 m. Setelah lantai bekerja komposit, "
     "puntir G1 tertahan oleh pelat lantai.")
@@ -352,22 +375,26 @@ r.poin_nomor([
  f"{f(mid[1][5],1)} - {f(mid[2][5],1)} mm per gelagar, dan menurut kontur MIDAS 29,06 - 32,08 mm, sebab beban "
  "beton dipikul penampang baja saja.",
  f"Setelah Tahap 1 sampai 3, lendutan kumulatif gelagar di tengah bentang menurut kontur MIDAS adalah "
- f"{f(band3[0])} - {f(band3[1])} mm, sehingga camber sisa {f(50-band3[1],1)} - {f(50-band3[0],1)} mm.",
+ f"{f(band3[0])} - {f(band3[1])} mm, sehingga camber sisa {f(C0-band3[1],1)} - {f(C0-band3[0],1)} mm.",
  f"Beban barier dan aspal pada penampang komposit 3n menambah lendutan {f(band4[0])} - {f(band4[1])} mm "
  f"(MIDAS) atau {f(mid[2][7],1)} mm (manual).",
  f"Camber akhir di tengah bentang setelah seluruh beban mati bekerja: manual {f(g2[4],1)} mm (G2/G3), "
- f"{f(g1[4],1)} mm (G1) dan {f(50-sum(mid[4][3:6])-mid[4][7],1)} mm (G4); rentang kontur MIDAS "
- f"{f(50-band3[1]-band4[1],1)} - {f(50-band3[0]-band4[0],1)} mm; batas atas MIDAS {f(mx[4],1)} mm. Camber "
- "pabrikasi 50 mm hampir seluruhnya terpakai oleh beban mati, dan profil akhir jembatan praktis rata.",
+ f"{f(g1[4],1)} mm (G1) dan {f(C0-sum(mid[4][3:6])-mid[4][7],1)} mm (G4); rentang kontur MIDAS "
+ f"{f(C0-band3[1]-band4[1],1)} - {f(C0-band3[0]-band4[0],1)} mm; batas atas MIDAS {f(mx[4],1)} mm. "
+ + (f"Dengan camber {C0S} mm, seluruh sumber data menghasilkan camber sisa ke atas (positif) sebesar "
+    f"{f(min(mx[4], g1[4], g2[4], C0-band3[1]-band4[1]),1)} - {f(max(g1[4], g2[4], C0-sum(mid[4][3:6])-mid[4][7], C0-band3[0]-band4[0]),1)} mm."
+    if mx[4] > 0 else "Sebagian sumber data menunjukkan lendutan sisa ke bawah."),
  f"Lendutan beban hidup terbesar adalah {f(18.28)} mm (LENDUT TT-E + TP, di ujung walkway), lebih kecil dari "
  f"batas L/800 = {f(LIM)} mm. Kriteria lendutan beban hidup MEMENUHI.",
- "Pada kondisi non-komposit, ujung walkway turun 65,71 mm (TAHAP 1+2+3) akibat puntir gelagar tepi, lebih "
- "besar dari camber pabrikasi di lokasi tersebut."])
+ f"Pada kondisi non-komposit, ujung walkway turun 65,71 mm (TAHAP 1+2+3) akibat puntir gelagar tepi; dengan "
+ f"camber {f(G.zc(11.25)*1000,1)} mm di lokasi tersebut, sisa elevasinya {f(G.zc(11.25)*1000-65.71,1)} mm."])
 r.h2("8.2 Rekomendasi")
 r.poin_nomor([
- f"Camber pabrikasi 50 mm dapat dipertahankan bila target profil akhir adalah rata. Bila disyaratkan tidak "
- f"boleh ada lendutan sisa ke bawah pada kondisi paling konservatif (batas atas MIDAS {f(mx[4],1)} mm), camber "
- f"pabrikasi perlu ditambah menjadi sekurang-kurangnya {f(50-mx[4],1)} mm.",
+ f"Camber rencana {C0S} mm memenuhi syarat tidak adanya lendutan sisa ke bawah pada seluruh sumber data, termasuk "
+ f"batas atas MIDAS ({f(mx[4],1)} mm). Sisa camber ke atas {f(mx[4],1)} - {f(max(g1[4], g2[4], C0-band3[0]-band4[0]),1)} mm di tengah "
+ "bentang akan terbaca sebagai lengkung ke atas pada profil memanjang; elevasi rencana permukaan lantai dan lapis aspal "
+ "perlu menyesuaikan. Bila diinginkan profil akhir rata, camber yang diperlukan sekitar "
+ f"{f(C0-max(g1[4], g2[4]),1)} - {f(C0-mx[4],1)} mm.",
  "Pengecoran lantai dilakukan merata dan simetris terhadap as jembatan, sesuai asumsi beban Tahap 3, agar "
  "keempat gelagar turun seragam.",
  "Elevasi akhir pelat bordes dan railing walkway disetel setelah lantai beton bekerja komposit, karena ujung "
@@ -378,5 +405,5 @@ r.poin_nomor([
  "Untuk angka per titik yang lebih presisi, nilai DZ simpul gelagar (simpul 1 - 252) dari ketiga model dapat "
  "diekspor dari tabel hasil MIDAS untuk menggantikan pembacaan pita kontur."])
 r.ttd(bulan="Desember 2026")
-out = r.save("out/LAPORAN_ANALISIS_CAMBER_B25_OMBAK_KM6.docx")
+out = r.save("out/LAPORAN_ANALISIS_CAMBER_B25_OMBAK_KM6_REV1.docx")
 print(out)

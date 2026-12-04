@@ -1,5 +1,7 @@
 # B25 Ombak KM.6: analisis penurunan camber
 
+> **Revisi 1 (camber rencana 70 mm, permintaan klien):** `gen_b25.py` memakai CAMBER = 0,070. Tabel camber di bawah adalah revisi 0 (50 mm). Angka revisi 1 ada di `CAMBER_B25.csv` dan laporan `LAPORAN_ANALISIS_CAMBER_B25_OMBAK_KM6_REV1`. Lendutan per tahap tidak berubah.
+
 Gambar: APPROVAL DRAWING GIRDER B25 (PT Indo Trans Bajautama). Bentang 25,0 m (girder 25,6 m), 4 × **WB1400×325/550×14×20/28** @1800, diafragma V 2L120×120×11 @5000, walkway kiri dengan bracket @2500, lantai fc' 30 tebal 300 mm, camber pabrikasi **50 mm**.
 Erection: **setiap girder 25,6 m diangkat utuh, satu per satu**, tanpa perancah.
 
