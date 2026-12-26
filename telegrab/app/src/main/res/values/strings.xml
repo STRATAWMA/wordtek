@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TeleGrab</string>
+
+    <!-- Notification channel + foreground service. Kept in resources because
+         they are used outside Compose. The rest of the UI text is inline. -->
+    <string name="channel_download_name">Unduhan</string>
+    <string name="channel_download_desc">Progres unduhan file Telegram</string>
+    <string name="notif_download_title">Mengunduh dari Telegram</string>
+    <string name="notif_download_idle">Menyiapkan…</string>
+    <string name="notif_action_pause">Jeda</string>
+    <string name="notif_action_resume">Lanjut</string>
+    <string name="notif_action_stop">Hentikan</string>
+    <string name="notif_done_title">Unduhan selesai</string>
+</resources>
