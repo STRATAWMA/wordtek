@@ -1,0 +1,4 @@
+# Built Android packages. The APK is a build output of telegrab/ and is
+# reproducible with `./gradlew :app:assembleRelease`, so it is not committed.
+*.apk
+*.aab
