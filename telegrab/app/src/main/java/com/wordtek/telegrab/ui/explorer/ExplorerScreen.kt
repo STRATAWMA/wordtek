@@ -289,6 +289,18 @@ fun ExplorerScreen(
                         onOpen = viewModel::open,
                     )
 
+                    state.entries.isEmpty() && !state.loading && state.currentPathBlocked ->
+                        EmptyState(
+                            icon = Icons.Default.Lock,
+                            title = "Dikunci oleh Android",
+                            description = "Sejak Android 11, isi Android/data dan Android/obb " +
+                                "milik aplikasi lain tidak bisa dibaca aplikasi mana pun — izin " +
+                                "\"Akses semua file\" pun tidak membukanya, dan ini berlaku untuk " +
+                                "semua file manager.\n\nFoto dan video aplikasi seperti WhatsApp " +
+                                "biasanya ada di pintasan \"Media aplikasi\" (Android/media), yang " +
+                                "tidak ikut dikunci.",
+                        )
+
                     state.entries.isEmpty() && !state.loading -> EmptyState(
                         icon = Icons.Default.FolderOff,
                         title = if (state.options.query.isNotBlank()) {

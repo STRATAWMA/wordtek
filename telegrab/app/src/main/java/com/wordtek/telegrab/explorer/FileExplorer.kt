@@ -73,6 +73,9 @@ class FileExplorer(private val context: Context) {
             "Movies" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
             "Music" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
             "Documents" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+            // Android/media is NOT subject to the Android/data lockdown, and it
+            // is where WhatsApp and similar apps keep their photos and videos.
+            "Media aplikasi" to File(Environment.getExternalStorageDirectory(), "Android/media"),
         )
         shortcuts.forEach { (label, dir) ->
             if (dir.exists()) {
@@ -98,6 +101,23 @@ class FileExplorer(private val context: Context) {
         }
 
         return result
+    }
+
+    /**
+     * True when Android itself forbids listing [path], whatever permission the
+     * user granted.
+     *
+     * Since Android 11, `Android/data` and `Android/obb` are off limits to every
+     * app except the one that owns the sub-folder — all-files access does not
+     * lift it, and no file manager can work around it. Worth saying plainly
+     * instead of showing an empty folder.
+     */
+    fun isBlockedByPlatform(path: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val normalized = path.trimEnd('/')
+        val ownPackage = "/Android/data/${context.packageName}"
+        if (normalized.contains(ownPackage)) return false
+        return normalized.contains("/Android/data") || normalized.contains("/Android/obb")
     }
 
     /** List [path], applying [options]. Returns an empty list for unreadable dirs. */

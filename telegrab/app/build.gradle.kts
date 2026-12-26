@@ -32,6 +32,7 @@ val tdlibPresent = tdlibAbis.isNotEmpty()
 android {
     namespace = "com.wordtek.telegrab"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.wordtek.telegrab"
@@ -45,8 +46,9 @@ android {
         buildConfigField("boolean", "TDLIB_BUNDLED", tdlibPresent.toString())
 
         if (tdlibPresent) {
+            // The bridge is pure C and libtdjson.so is built with a static C++
+            // runtime, so no STL needs to be selected or shipped here.
             ndk { abiFilters += tdlibAbis }
-            externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared" } }
         }
     }
 

@@ -30,6 +30,8 @@ data class ExplorerUiState(
     val loading: Boolean = false,
     val searching: Boolean = false,
     val hasFullAccess: Boolean = true,
+    /** Android 11+ refuses to list this folder, whatever permission was granted. */
+    val currentPathBlocked: Boolean = false,
     val message: String? = null,
 ) {
     val inSelectionMode: Boolean get() = selectedPaths.isNotEmpty()
@@ -87,7 +89,14 @@ class ExplorerViewModel(private val container: AppContainer) : ViewModel() {
             } else {
                 container.fileExplorer.list(path, options)
             }
-            _state.update { it.copy(entries = entries, loading = false) }
+            _state.update {
+                it.copy(
+                    entries = entries,
+                    loading = false,
+                    currentPathBlocked = entries.isEmpty() &&
+                        container.fileExplorer.isBlockedByPlatform(path),
+                )
+            }
         }
     }
 

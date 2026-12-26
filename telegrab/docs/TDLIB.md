@@ -38,20 +38,50 @@ Kalau aplikasi crash saat membuka tab Telegram dengan pesan
 
 ## Cara 1 — build sendiri dari sumber resmi (disarankan)
 
-Butuh Linux/macOS, Android NDK, CMake, dan ±1–3 jam.
+Repo ini sudah menyertakan `tools/build-tdlib-android.sh`, yang dipakai untuk
+menghasilkan `libtdjson.so` arm64-v8a yang ikut di rilis ini. Baca komentar di
+awal skrip untuk prasyaratnya; ringkasnya:
 
 ```bash
-git clone https://github.com/tdlib/td.git
-cd td/example/android
-# Edit check-environment.sh / build.sh bila perlu, lalu:
-./build.sh
+apt-get install -y gperf php libssl-dev zlib1g-dev cmake ninja-build
+sdkmanager --install "ndk;27.2.12479018"
+
+git clone --depth 1 https://github.com/tdlib/td.git /opt/src/td
+git clone --depth 1 --branch openssl-3.0.15 \
+    https://github.com/openssl/openssl.git /opt/src/openssl
+
+# Tahap wajib: generate sumber TL di host dulu.
+cd /opt/src/td && mkdir build-native && cd build-native
+cmake -GNinja -DCMAKE_BUILD_TYPE=Release ..
+cmake --build . --target prepare_cross_compiling -j4
+
+# Lalu cross-compile.
+/path/ke/tools/build-tdlib-android.sh
 ```
 
-Script resmi Telegram itu mengunduh NDK + OpenSSL, meng-compile TDLib untuk
-semua ABI, dan menghasilkan `tdlib/libs/<abi>/libtdjson.so`. Salin file-nya ke
-`app/src/main/jniLibs/<abi>/`.
+Hasilnya ±477 MB karena masih bersimbol debug. Strip dulu:
+
+```bash
+$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip \
+    --strip-unneeded libtdjson.so        # jadi ±27 MB
+```
+
+Lalu salin ke `app/src/main/jniLibs/arm64-v8a/libtdjson.so`.
+
+Waktu build di mesin 4 inti: OpenSSL ±2 menit, TDLib ±17 menit.
 
 Dokumentasi resmi: <https://tdlib.github.io/td/build.html> (pilih target Android).
+
+### Memverifikasi hasilnya
+
+```bash
+llvm-nm -D --defined-only libtdjson.so | grep -E "td_(create_client_id|send|receive|execute)"
+llvm-readelf -d libtdjson.so | grep NEEDED
+```
+
+Keempat simbol itu wajib ada — jembatan JNI memanggilnya. Daftar `NEEDED`
+seharusnya hanya berisi `libdl`, `libz`, `liblog`, `libm`, `libc`; kalau ada
+`libc++_shared.so`, berkas itu harus ikut disalin ke folder ABI yang sama.
 
 ## Cara 2 — ambil dari AAR prebuilt
 
