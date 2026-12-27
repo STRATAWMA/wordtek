@@ -49,15 +49,36 @@ fun JsonObject.longs(key: String): List<Long> =
 
 fun JsonElement.asObject(): JsonObject? = this as? JsonObject
 
-/** An error returned by TDLib for a request. */
+/**
+ * An error returned by TDLib for a request.
+ *
+ * [message] stays exactly what TDLib said, because callers match on it.
+ * The code and the originating request are folded into [toString] instead, so
+ * they reach the log without disturbing that matching — overriding `message`
+ * would otherwise hide them, since `Throwable.toString()` reads the override.
+ */
 class TdException(
     val code: Int,
     override val message: String,
     val request: String? = null,
-) : Exception("TDLib $code: $message${request?.let { " ($it)" } ?: ""}") {
+) : Exception(message) {
+
+    override fun toString(): String = buildString {
+        append("TDLib ").append(code).append(": ").append(message)
+        request?.let { append(" (").append(it).append(')') }
+    }
 
     /** Session died or was logged out elsewhere; the UI has to re-authenticate. */
     val isUnauthorized: Boolean get() = code == 401
+
+    /**
+     * True when the request failed only because the work was already done.
+     *
+     * TDLib answers a second `setTdlibParameters` this way. It is not a real
+     * failure: the client is configured, just not by this call.
+     */
+    val isAlreadyApplied: Boolean
+        get() = message.contains("Unexpected setTdlibParameters", ignoreCase = true)
 
     /** TDLib asks the caller to wait N seconds before retrying. */
     val retryAfterSeconds: Int?

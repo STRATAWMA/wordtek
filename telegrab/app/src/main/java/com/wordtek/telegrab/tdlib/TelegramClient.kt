@@ -51,6 +51,14 @@ class TelegramClient(
     private val extraSeq = AtomicLong()
     private val running = AtomicBoolean(false)
 
+    /**
+     * TDLib accepts `setTdlibParameters` only once, and
+     * `authorizationStateWaitTdlibParameters` arrives twice: once as the answer
+     * to `getAuthorizationState` and once as a spontaneous update. Without this
+     * guard the second send fails with "Unexpected setTdlibParameters".
+     */
+    private val parametersSent = AtomicBoolean(false)
+
     @Volatile
     private var clientId: Int = -1
 
@@ -103,8 +111,10 @@ class TelegramClient(
         this.apiHash = apiHash
 
         if (!running.compareAndSet(false, true)) {
-            // Already up. If a previous session closed, ask TDLib for its state again.
-            if (_authState.value is TdAuthState.Closed) {
+            // Already up. Re-read the state so the retry button does something
+            // useful after a closed session or a failed start.
+            val current = _authState.value
+            if (current is TdAuthState.Closed || current is TdAuthState.Failed) {
                 scope.launch { refreshAuthorizationState() }
             }
             return
@@ -341,7 +351,10 @@ class TelegramClient(
 
     private fun onAuthorizationState(state: JsonObject) {
         when (state.tdType) {
-            "authorizationStateWaitTdlibParameters" -> scope.launch { sendTdlibParameters() }
+            "authorizationStateWaitTdlibParameters" ->
+                if (parametersSent.compareAndSet(false, true)) {
+                    scope.launch { sendTdlibParameters() }
+                }
 
             // Only emitted by TDLib older than 1.8; harmless to answer.
             "authorizationStateWaitEncryptionKey" -> scope.launch {
@@ -407,6 +420,7 @@ class TelegramClient(
             "authorizationStateClosed" -> {
                 _authState.value = TdAuthState.Closed
                 running.set(false)
+                parametersSent.set(false)
                 clientId = -1
                 pending.values.forEach { it.complete(buildJsonObject {
                     put("@type", "error")
@@ -438,9 +452,15 @@ class TelegramClient(
                 put("application_version", BuildConfig.VERSION_NAME)
             }
         }.onFailure { e ->
-            _authState.value = TdAuthState.Failed(
-                (e as? TdException)?.let(::friendlyAuthError) ?: (e.message ?: "Gagal menyiapkan TDLib")
-            )
+            if (e is TdException && e.isAlreadyApplied) {
+                // Someone got there first; ask TDLib where the flow actually is.
+                refreshAuthorizationState()
+            } else {
+                _authState.value = TdAuthState.Failed(
+                    (e as? TdException)?.let(::friendlyAuthError)
+                        ?: (e.message ?: "Gagal menyiapkan TDLib")
+                )
+            }
         }
     }
 
