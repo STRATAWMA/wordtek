@@ -15,7 +15,11 @@ object UrlUtils {
      * "example.com/x" and "localhost:8080" load directly; "kucing lucu" and
      * anything with a space become a search on [engine].
      */
-    fun toUrlOrSearch(input: String, engine: SearchEngine): String {
+    fun toUrlOrSearch(
+        input: String,
+        engine: SearchEngine,
+        safeSearch: Boolean = true,
+    ): String {
         val text = input.trim()
         if (text.isEmpty()) return "about:blank"
 
@@ -26,7 +30,7 @@ object UrlUtils {
         val hostLike = !hasSpace && (looksLikeHost.matches(text) || ipv4.matches(text) ||
             text.startsWith("localhost"))
 
-        return if (hostLike) "https://$text" else engine.urlFor(text)
+        return if (hostLike) "https://$text" else engine.urlFor(text, safeSearch)
     }
 
     /** Short label for the address bar: the host, without "www.". */

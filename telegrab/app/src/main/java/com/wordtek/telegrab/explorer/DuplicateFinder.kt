@@ -3,10 +3,12 @@ package com.wordtek.telegrab.explorer
 import com.wordtek.telegrab.core.FileKind
 import com.wordtek.telegrab.core.Hashing
 import com.wordtek.telegrab.core.mimeTypeOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import java.io.File
 
 /** A set of files whose bytes are identical. */
@@ -57,6 +59,12 @@ sealed interface DedupeEvent {
  */
 class DuplicateFinder {
 
+    /**
+     * Walking the tree and hashing files is blocking, CPU-heavy work. Without
+     * the [flowOn] below it runs in whatever context collects the flow — which
+     * for a ViewModel is the main thread, and the app freezes for the whole
+     * scan.
+     */
     fun scan(roots: List<String>, criteria: DedupeCriteria): Flow<DedupeEvent> = flow {
         try {
             // Stage 0: walk the tree.
@@ -145,7 +153,7 @@ class DuplicateFinder {
             if (e is kotlinx.coroutines.CancellationException) throw e
             emit(DedupeEvent.Failed(e.message ?: "Pemindaian gagal"))
         }
-    }
+    }.flowOn(Dispatchers.IO)
 
     private fun accepts(file: File, criteria: DedupeCriteria): Boolean {
         if (!criteria.includeHidden && file.name.startsWith(".")) return false

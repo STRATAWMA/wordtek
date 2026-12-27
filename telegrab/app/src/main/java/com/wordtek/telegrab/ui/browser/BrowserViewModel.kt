@@ -37,6 +37,7 @@ data class BrowserUiState(
     val desktopMode: Boolean = false,
     val javaScriptEnabled: Boolean = true,
     val darkMode: Boolean = true,
+    val safeSearch: Boolean = false,
     val message: String? = null,
 ) {
     val activeTab: BrowserTab? get() = tabs.firstOrNull { it.id == activeTabId }
@@ -75,6 +76,7 @@ class BrowserViewModel(private val container: AppContainer) : ViewModel() {
                     desktopMode = settings.browserDesktopMode,
                     javaScriptEnabled = settings.browserJavaScript,
                     darkMode = settings.browserDarkMode,
+                    safeSearch = settings.browserSafeSearch,
                 )
             }
         }
@@ -143,9 +145,18 @@ class BrowserViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun setSafeSearch(enabled: Boolean) {
+        _state.update { it.copy(safeSearch = enabled) }
+        viewModelScope.launch { container.settings.setBrowserSafeSearch(enabled) }
+    }
+
     /** Resolve what the user typed and point the active tab at it. */
     fun submitAddress(input: String = _state.value.addressText): String {
-        val target = UrlUtils.toUrlOrSearch(input, _state.value.searchEngine)
+        val target = UrlUtils.toUrlOrSearch(
+            input = input,
+            engine = _state.value.searchEngine,
+            safeSearch = _state.value.safeSearch,
+        )
         updateActiveTab { it.copy(url = target, isLoading = true, progress = 0) }
         _state.update { it.copy(addressText = target, suggestions = emptyList()) }
         return target

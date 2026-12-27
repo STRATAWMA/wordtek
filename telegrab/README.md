@@ -74,6 +74,12 @@ kelompok dijamin menyisakan satu salinan. Penghapusan selalu lewat konfirmasi.
 ### 5. Web Browser
 * Tab ganda, markah, riwayat, saran alamat.
 * Mesin pencari bisa dipilih: Google, Bing, DuckDuckGo, Brave.
+* SafeSearch mati secara bawaan (`safe=off`, `adlt=off`, `kp=-2`,
+  `safesearch=off` sesuai mesinnya), bisa dinyalakan lagi di Pengaturan.
+  Ini permintaan ke mesin pencari — jaringan, DNS, atau akun yang sedang login
+  masih bisa memaksanya aktif dari sisi server.
+* Video HTML5 bisa layar penuh, otomatis berputar ke lanskap, bilah sistem
+  disembunyikan, dan tombol Kembali keluar dari layar penuh dulu.
 * Mode gelap untuk isi halaman, mode desktop, JavaScript bisa dimatikan.
 * Unduhan halaman masuk ke `Download/TeleGrab` lewat DownloadManager bawaan
   Android (sudah resumable dan punya notifikasi sistem).
@@ -150,9 +156,13 @@ tanpa perangkat (`core/`, `data/MediaExtractor`, `explorer/DuplicateFinder`,
 
 ## Catatan & batasan
 
-* **Konten yang dibatasi.** Chat atau grup yang mengaktifkan *restrict saving
-  content* tidak bisa diunduh. Aplikasi menghormati flag `can_be_saved` dari
-  TDLib dan melewatinya, sama seperti aplikasi Telegram resmi.
+* **Konten yang dibatasi.** Chat, grup, atau channel yang mengaktifkan
+  *restrict saving content* tidak bisa diunduh. Aplikasi menghormati flag
+  `can_be_saved` dari TDLib dan melewatinya, sama seperti aplikasi Telegram
+  resmi. Ini keputusan yang disengaja dan tidak akan dibuatkan jalan pintas:
+  flag itu dipasang oleh pemilik konten, bukan oleh aplikasi ini. Kalau
+  channel-nya milik Anda sendiri, matikan "Restrict Saving Content" di
+  pengaturan channel dan unduhan langsung jalan.
 * **Batas laju Telegram.** Pemindaian chat besar sengaja bertahap dan akan
   menunggu bila server meminta (`FLOOD_WAIT`).
 * **Akses semua berkas.** Di Android 11+ file explorer hanya bisa melihat

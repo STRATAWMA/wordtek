@@ -14,9 +14,11 @@ import com.wordtek.telegrab.tdlib.objects
 import com.wordtek.telegrab.tdlib.str
 import com.wordtek.telegrab.tdlib.strOr
 import com.wordtek.telegrab.tdlib.tdType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.put
 
@@ -68,6 +70,10 @@ sealed interface ScanEvent {
  */
 class MediaRepository(private val client: TelegramClient) {
 
+    /**
+     * Parsing message pages is CPU work and runs in the collector's context by
+     * default, so it is pinned to IO the same way the duplicate scan is.
+     */
     fun scan(chats: List<ChatSummary>, criteria: ScanCriteria): Flow<ScanEvent> = flow {
         emit(ScanEvent.Started(chats.size))
         val seen = HashSet<String>()
@@ -98,7 +104,7 @@ class MediaRepository(private val client: TelegramClient) {
             }
         }
         emit(ScanEvent.Completed(found))
-    }
+    }.flowOn(Dispatchers.IO)
 
     /**
      * Page through one media type in one chat.

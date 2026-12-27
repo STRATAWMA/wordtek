@@ -326,6 +326,14 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
             }
 
             SwitchRow(
+                title = "SafeSearch",
+                subtitle = "Mati secara bawaan. Ini permintaan ke mesin pencari — " +
+                    "jaringan, DNS, atau akun yang sedang login masih bisa memaksanya aktif.",
+                checked = settings.browserSafeSearch,
+                onChange = viewModel::setBrowserSafeSearch,
+            )
+
+            SwitchRow(
                 title = "Simpan riwayat",
                 subtitle = "Catat halaman yang dikunjungi",
                 checked = settings.browserSaveHistory,

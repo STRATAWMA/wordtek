@@ -84,3 +84,56 @@ class UrlUtilsTest {
         assertFalse(UrlUtils.isSecure("http://a.com"))
     }
 }
+
+/** SafeSearch is off by default; each engine needs its own parameter for that. */
+class SafeSearchTest {
+
+    @Test
+    fun `safe search off appends the engine's own parameter`() {
+        assertTrue(SearchEngine.GOOGLE.urlFor("x", safeSearch = false).contains("safe=off"))
+        assertTrue(SearchEngine.BING.urlFor("x", safeSearch = false).contains("adlt=off"))
+        assertTrue(SearchEngine.DUCKDUCKGO.urlFor("x", safeSearch = false).contains("kp=-2"))
+        assertTrue(SearchEngine.BRAVE.urlFor("x", safeSearch = false).contains("safesearch=off"))
+    }
+
+    @Test
+    fun `safe search on adds nothing`() {
+        SearchEngine.entries.forEach { engine ->
+            val url = engine.urlFor("kucing", safeSearch = true)
+            assertFalse(
+                "engine ${engine.name} tidak boleh menambah parameter saat SafeSearch aktif",
+                url.contains(engine.safeSearchOffParam),
+            )
+        }
+    }
+
+    @Test
+    fun `the parameter is joined with an ampersand after the query`() {
+        val url = SearchEngine.GOOGLE.urlFor("kucing lucu", safeSearch = false)
+        assertTrue(url.startsWith(SearchEngine.GOOGLE.queryUrl))
+        assertTrue(url.endsWith("&safe=off"))
+        // The query itself must still be encoded, not mangled by the suffix.
+        assertFalse(url.contains(" "))
+    }
+
+    @Test
+    fun `a typed address is never turned into a search`() {
+        val url = UrlUtils.toUrlOrSearch("example.com", SearchEngine.GOOGLE, safeSearch = false)
+        assertEquals("https://example.com", url)
+        assertFalse(url.contains("safe=off"))
+    }
+
+    @Test
+    fun `a search phrase carries the parameter through UrlUtils`() {
+        val url = UrlUtils.toUrlOrSearch("resep rendang", SearchEngine.BING, safeSearch = false)
+        assertTrue(url.contains("adlt=off"))
+    }
+
+    @Test
+    fun `every engine declares a filter-off parameter`() {
+        SearchEngine.entries.forEach { engine ->
+            assertTrue(engine.safeSearchOffParam.isNotBlank())
+            assertTrue(engine.safeSearchOffParam.contains('='))
+        }
+    }
+}

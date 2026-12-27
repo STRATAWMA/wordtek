@@ -1,7 +1,13 @@
 package com.wordtek.telegrab.ui.browser
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.DownloadManager
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.content.Context
 import android.os.Environment
 import android.webkit.CookieManager
@@ -62,12 +68,80 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.wordtek.telegrab.browser.UrlUtils
 import com.wordtek.telegrab.download.FileSaver
 import com.wordtek.telegrab.ui.common.EmptyState
+
+/**
+ * Hosts the view a page hands over when its video goes full screen.
+ *
+ * HTML5 players ask for full screen through `WebChromeClient.onShowCustomView`;
+ * with no implementation the button simply does nothing, which is what happened
+ * before. The view is attached to the Activity's own content frame rather than
+ * to the composition, so it covers the bottom bar and the address bar without
+ * the Compose layout having to know about it.
+ */
+private class FullscreenHost(private val activity: Activity?) {
+
+    private var customView: View? = null
+    private var callback: WebChromeClient.CustomViewCallback? = null
+    private var previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+
+    val isShowing: Boolean get() = customView != null
+
+    fun show(view: View, cb: WebChromeClient.CustomViewCallback) {
+        val host = activity ?: run { cb.onCustomViewHidden(); return }
+        if (customView != null) {
+            // Only one video can own the screen; refuse the second politely.
+            cb.onCustomViewHidden()
+            return
+        }
+        customView = view
+        callback = cb
+        previousOrientation = host.requestedOrientation
+
+        (host.window.decorView as? ViewGroup)?.addView(
+            view,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        host.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        WindowInsetsControllerCompat(host.window, view).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    fun hide() {
+        val host = activity ?: return
+        val view = customView ?: return
+        (host.window.decorView as? ViewGroup)?.removeView(view)
+        customView = null
+        callback?.onCustomViewHidden()
+        callback = null
+        host.requestedOrientation = previousOrientation
+        WindowInsetsControllerCompat(host.window, host.window.decorView)
+            .show(WindowInsetsCompat.Type.systemBars())
+    }
+}
+
+/** Walk the context wrappers Compose may be hosted in to reach the Activity. */
+private fun android.content.Context.findActivity(): Activity? {
+    var current: android.content.Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
 
 private const val DESKTOP_UA =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -92,6 +166,8 @@ fun BrowserScreen(viewModel: BrowserViewModel, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
 
     var webView by remember { mutableStateOf<WebView?>(null) }
+    val fullscreen = remember(context) { FullscreenHost(context.findActivity()) }
+    var fullscreenActive by remember { mutableStateOf(false) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var addressFocused by remember { mutableStateOf(false) }
@@ -115,8 +191,14 @@ fun BrowserScreen(viewModel: BrowserViewModel, modifier: Modifier = Modifier) {
         }
     }
 
-    BackHandler(enabled = webView?.canGoBack() == true) {
-        webView?.goBack()
+    // Leaving full screen takes priority over page history.
+    BackHandler(enabled = fullscreenActive || webView?.canGoBack() == true) {
+        if (fullscreenActive) {
+            fullscreen.hide()
+            fullscreenActive = false
+        } else {
+            webView?.goBack()
+        }
     }
 
     Scaffold(
@@ -219,6 +301,14 @@ fun BrowserScreen(viewModel: BrowserViewModel, modifier: Modifier = Modifier) {
                                 onPageStarted = viewModel::onPageStarted,
                                 onProgress = viewModel::onProgress,
                                 onPageFinished = viewModel::onPageFinished,
+                                onEnterFullscreen = { view, cb ->
+                                    fullscreen.show(view, cb)
+                                    fullscreenActive = fullscreen.isShowing
+                                },
+                                onExitFullscreen = {
+                                    fullscreen.hide()
+                                    fullscreenActive = false
+                                },
                                 onDownload = { url, userAgent, mimeType, contentDisposition ->
                                     enqueueSystemDownload(
                                         context = ctx,
@@ -498,6 +588,8 @@ private fun createWebView(
     onPageStarted: (String) -> Unit,
     onProgress: (Int) -> Unit,
     onPageFinished: (String, String, Boolean, Boolean) -> Unit,
+    onEnterFullscreen: (View, WebChromeClient.CustomViewCallback) -> Unit,
+    onExitFullscreen: () -> Unit,
     onDownload: (String, String, String, String) -> Unit,
 ): WebView = WebView(context).apply {
     settings.apply {
@@ -557,6 +649,14 @@ private fun createWebView(
     webChromeClient = object : WebChromeClient() {
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             onProgress(newProgress)
+        }
+
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            onEnterFullscreen(view, callback)
+        }
+
+        override fun onHideCustomView() {
+            onExitFullscreen()
         }
     }
 

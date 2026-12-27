@@ -73,6 +73,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setBrowserSaveHistory(value: Boolean) = viewModelScope.launch {
         container.settings.setBrowserSaveHistory(value)
     }
+    fun setBrowserSafeSearch(value: Boolean) = viewModelScope.launch {
+        container.settings.setBrowserSafeSearch(value)
+    }
     fun setBrowserBlockPopups(value: Boolean) = viewModelScope.launch {
         container.settings.setBrowserBlockPopups(value)
     }

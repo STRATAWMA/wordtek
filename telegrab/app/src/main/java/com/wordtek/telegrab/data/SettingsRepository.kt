@@ -41,6 +41,8 @@ data class AppSettings(
     val browserBlockPopups: Boolean = true,
     val browserDesktopMode: Boolean = false,
     val browserDarkMode: Boolean = true,
+    /** False means the engine's content filter is asked to stay off. */
+    val browserSafeSearch: Boolean = false,
     val browserSaveHistory: Boolean = true,
     // Duplicate scanner
     val dedupeMinSizeKb: Int = 8,
@@ -54,15 +56,27 @@ enum class ThemeMode(val label: String) {
     DARK("Gelap"),
 }
 
-enum class SearchEngine(val label: String, val queryUrl: String) {
-    GOOGLE("Google", "https://www.google.com/search?q="),
-    BING("Bing", "https://www.bing.com/search?q="),
-    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q="),
-    BRAVE("Brave", "https://search.brave.com/search?q="),
+enum class SearchEngine(
+    val label: String,
+    val queryUrl: String,
+    /** Parameter that turns this engine's content filter off. */
+    val safeSearchOffParam: String,
+) {
+    GOOGLE("Google", "https://www.google.com/search?q=", "safe=off"),
+    BING("Bing", "https://www.bing.com/search?q=", "adlt=off"),
+    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q=", "kp=-2"),
+    BRAVE("Brave", "https://search.brave.com/search?q=", "safesearch=off"),
     ;
 
-    fun urlFor(query: String): String =
-        queryUrl + java.net.URLEncoder.encode(query, "UTF-8")
+    /**
+     * @param safeSearch false appends the engine's "filter off" parameter.
+     *   It is a request, not a guarantee: a network, a DNS policy or a signed-in
+     *   account can still force filtering on the server side.
+     */
+    fun urlFor(query: String, safeSearch: Boolean = true): String {
+        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+        return if (safeSearch) queryUrl + encoded else "$queryUrl$encoded&$safeSearchOffParam"
+    }
 }
 
 /**
@@ -96,6 +110,7 @@ class SettingsRepository(private val context: Context) {
         browserBlockPopups = this[Keys.BROWSER_POPUPS] ?: true,
         browserDesktopMode = this[Keys.BROWSER_DESKTOP] ?: false,
         browserDarkMode = this[Keys.BROWSER_DARK] ?: true,
+        browserSafeSearch = this[Keys.BROWSER_SAFE_SEARCH] ?: false,
         browserSaveHistory = this[Keys.BROWSER_HISTORY] ?: true,
         dedupeMinSizeKb = (this[Keys.DEDUPE_MIN_KB] ?: 8).coerceAtLeast(0),
         dedupeIncludeVideos = this[Keys.DEDUPE_VIDEOS] ?: true,
@@ -127,6 +142,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBrowserBlockPopups(value: Boolean) = edit { it[Keys.BROWSER_POPUPS] = value }
     suspend fun setBrowserDesktopMode(value: Boolean) = edit { it[Keys.BROWSER_DESKTOP] = value }
     suspend fun setBrowserDarkMode(value: Boolean) = edit { it[Keys.BROWSER_DARK] = value }
+    suspend fun setBrowserSafeSearch(value: Boolean) = edit { it[Keys.BROWSER_SAFE_SEARCH] = value }
     suspend fun setBrowserSaveHistory(value: Boolean) = edit { it[Keys.BROWSER_HISTORY] = value }
 
     suspend fun setDedupeMinSizeKb(value: Int) = edit { it[Keys.DEDUPE_MIN_KB] = value.coerceAtLeast(0) }
@@ -156,6 +172,7 @@ class SettingsRepository(private val context: Context) {
         val BROWSER_POPUPS = booleanPreferencesKey("browser_popups")
         val BROWSER_DESKTOP = booleanPreferencesKey("browser_desktop")
         val BROWSER_DARK = booleanPreferencesKey("browser_dark")
+        val BROWSER_SAFE_SEARCH = booleanPreferencesKey("browser_safe_search")
         val BROWSER_HISTORY = booleanPreferencesKey("browser_history")
         val DEDUPE_MIN_KB = intPreferencesKey("dedupe_min_kb")
         val DEDUPE_VIDEOS = booleanPreferencesKey("dedupe_videos")
