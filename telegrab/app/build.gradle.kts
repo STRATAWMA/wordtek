@@ -38,8 +38,8 @@ android {
         applicationId = "com.wordtek.telegrab"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         buildConfigField("int", "TELEGRAM_API_ID", apiIdProp)
         buildConfigField("String", "TELEGRAM_API_HASH", "\"$apiHashProp\"")
@@ -101,6 +101,16 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    // Name the APK after what is actually in it, so a cached download of an
+    // older build cannot be mistaken for a new one.
+    applicationVariants.all {
+        val tdlibTag = if (tdlibPresent) "tdlib-" + tdlibAbis.joinToString("-") else "no-tdlib"
+        outputs.all {
+            (this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl)?.outputFileName =
+                "TeleGrab-$versionName-$tdlibTag-$name.apk"
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

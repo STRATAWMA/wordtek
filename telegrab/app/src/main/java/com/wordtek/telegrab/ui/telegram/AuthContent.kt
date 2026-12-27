@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import android.os.Build
+import com.wordtek.telegrab.BuildConfig
 import com.wordtek.telegrab.tdlib.TdAuthState
 import com.wordtek.telegrab.ui.common.EmptyState
 
@@ -72,9 +74,20 @@ fun AuthContent(
                 icon = Icons.Default.ErrorOutline,
                 title = "TDLib belum terpasang",
                 description = buildString {
-                    append("Bagian Telegram butuh pustaka native libtdjson.so. ")
-                    append("Modul Berkas, Duplikat, dan Browser tetap bisa dipakai. ")
-                    append("Cara memasang ada di docs/TDLIB.md.")
+                    if (BuildConfig.TDLIB_BUNDLED) {
+                        append("Build ini SUDAH memuat TDLib, tetapi pustakanya gagal dimuat. ")
+                        append("Kemungkinan arsitektur HP tidak cocok.")
+                    } else {
+                        append("Build ini TIDAK memuat TDLib — kemungkinan besar APK lama ")
+                        append("masih terpasang. Copot aplikasi, lalu pasang APK terbaru.")
+                    }
+                    append("\n\nModul Berkas, Duplikat, dan Browser tetap bisa dipakai.")
+                    append("\n\nVersi aplikasi: ")
+                    append(BuildConfig.VERSION_NAME).append(" (")
+                    append(BuildConfig.VERSION_CODE).append(")")
+                    append("\nTDLib dibundel: ").append(if (BuildConfig.TDLIB_BUNDLED) "ya" else "tidak")
+                    append("\nArsitektur HP: ")
+                    append(Build.SUPPORTED_ABIS.joinToString(", "))
                     state.reason?.let { append("\n\nDetail: ").append(it) }
                 },
             )
