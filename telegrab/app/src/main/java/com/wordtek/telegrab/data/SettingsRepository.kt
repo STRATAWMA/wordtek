@@ -32,6 +32,8 @@ data class AppSettings(
     /** 0 means no limit. */
     val maxFileSizeMb: Int = 0,
     val includeCaptionInName: Boolean = false,
+    /** Keep downloaded photos and videos out of gallery apps. */
+    val hideFromGallery: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     // Browser
@@ -48,6 +50,8 @@ data class AppSettings(
     val dedupeMinSizeKb: Int = 8,
     val dedupeIncludeVideos: Boolean = true,
     val dedupeIncludeDocuments: Boolean = true,
+    /** Use `su` to read folders the normal permissions cannot reach. */
+    val useRootAccess: Boolean = false,
 )
 
 enum class ThemeMode(val label: String) {
@@ -102,6 +106,7 @@ class SettingsRepository(private val context: Context) {
         respectSaveRestrictions = this[Keys.RESPECT_RESTRICTIONS] ?: true,
         maxFileSizeMb = (this[Keys.MAX_SIZE_MB] ?: 0).coerceAtLeast(0),
         includeCaptionInName = this[Keys.CAPTION_IN_NAME] ?: false,
+        hideFromGallery = this[Keys.HIDE_FROM_GALLERY] ?: true,
         themeMode = enumOf(this[Keys.THEME_MODE], ThemeMode.SYSTEM),
         dynamicColor = this[Keys.DYNAMIC_COLOR] ?: true,
         browserHomepage = this[Keys.BROWSER_HOME] ?: "https://www.google.com",
@@ -115,6 +120,7 @@ class SettingsRepository(private val context: Context) {
         dedupeMinSizeKb = (this[Keys.DEDUPE_MIN_KB] ?: 8).coerceAtLeast(0),
         dedupeIncludeVideos = this[Keys.DEDUPE_VIDEOS] ?: true,
         dedupeIncludeDocuments = this[Keys.DEDUPE_DOCS] ?: true,
+        useRootAccess = this[Keys.USE_ROOT] ?: false,
     )
 
     private inline fun <reified E : Enum<E>> enumOf(stored: String?, fallback: E): E =
@@ -133,6 +139,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setRespectRestrictions(value: Boolean) = edit { it[Keys.RESPECT_RESTRICTIONS] = value }
     suspend fun setMaxFileSizeMb(value: Int) = edit { it[Keys.MAX_SIZE_MB] = value.coerceAtLeast(0) }
     suspend fun setIncludeCaptionInName(value: Boolean) = edit { it[Keys.CAPTION_IN_NAME] = value }
+    suspend fun setHideFromGallery(value: Boolean) = edit { it[Keys.HIDE_FROM_GALLERY] = value }
     suspend fun setThemeMode(value: ThemeMode) = edit { it[Keys.THEME_MODE] = value.name }
     suspend fun setDynamicColor(value: Boolean) = edit { it[Keys.DYNAMIC_COLOR] = value }
 
@@ -148,6 +155,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setDedupeMinSizeKb(value: Int) = edit { it[Keys.DEDUPE_MIN_KB] = value.coerceAtLeast(0) }
     suspend fun setDedupeIncludeVideos(value: Boolean) = edit { it[Keys.DEDUPE_VIDEOS] = value }
     suspend fun setDedupeIncludeDocuments(value: Boolean) = edit { it[Keys.DEDUPE_DOCS] = value }
+    suspend fun setUseRootAccess(value: Boolean) = edit { it[Keys.USE_ROOT] = value }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit(block)
@@ -164,6 +172,7 @@ class SettingsRepository(private val context: Context) {
         val RESPECT_RESTRICTIONS = booleanPreferencesKey("respect_restrictions")
         val MAX_SIZE_MB = intPreferencesKey("max_size_mb")
         val CAPTION_IN_NAME = booleanPreferencesKey("caption_in_name")
+        val HIDE_FROM_GALLERY = booleanPreferencesKey("hide_from_gallery")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val BROWSER_HOME = stringPreferencesKey("browser_home")
@@ -177,6 +186,7 @@ class SettingsRepository(private val context: Context) {
         val DEDUPE_MIN_KB = intPreferencesKey("dedupe_min_kb")
         val DEDUPE_VIDEOS = booleanPreferencesKey("dedupe_videos")
         val DEDUPE_DOCS = booleanPreferencesKey("dedupe_docs")
+        val USE_ROOT = booleanPreferencesKey("use_root_access")
 
         @Suppress("unused")
         val RESERVED = longPreferencesKey("reserved")

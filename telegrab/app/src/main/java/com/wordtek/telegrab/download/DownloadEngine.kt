@@ -284,6 +284,7 @@ class DownloadEngine(
                 treeUri = config.downloadTreeUri,
                 // TDLib's cache copy is ours to consume once it is saved.
                 allowMove = false,
+                hideFromGallery = config.hideFromGallery,
             )
 
             ledger.recordUniqueId(item.remoteUniqueId, saved.displayPath)

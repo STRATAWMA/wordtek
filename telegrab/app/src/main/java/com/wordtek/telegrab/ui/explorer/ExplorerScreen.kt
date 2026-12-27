@@ -301,6 +301,25 @@ fun ExplorerScreen(
                                 "tidak ikut dikunci.",
                         )
 
+                    state.entries.isEmpty() && !state.loading && state.currentPathUnreadable ->
+                        EmptyState(
+                            icon = Icons.Default.Lock,
+                            title = "Folder ini tidak bisa dibaca",
+                            description = when {
+                                state.options.useRoot ->
+                                    "Mode root aktif tapi folder ini tetap ditolak. " +
+                                        "Pastikan Anda sudah mengizinkan TeleGrab di aplikasi " +
+                                        "superuser (Magisk)."
+                                state.rootAvailable ->
+                                    "HP ini terdeteksi sudah di-root. Nyalakan \"Akses root\" " +
+                                        "di tab Pengaturan untuk membacanya."
+                                else ->
+                                    "Folder ini milik sistem dan hanya bisa dibaca kalau HP " +
+                                        "sudah di-root. Tanpa root, Android tidak mengizinkan " +
+                                        "aplikasi mana pun membukanya."
+                            },
+                        )
+
                     state.entries.isEmpty() && !state.loading -> EmptyState(
                         icon = Icons.Default.FolderOff,
                         title = if (state.options.query.isNotBlank()) {

@@ -47,6 +47,8 @@ data class ExplorerOptions(
     val kinds: Set<FileKind> = emptySet(),
     val query: String = "",
     val gridView: Boolean = false,
+    /** Fall back to `su` for folders normal permissions cannot read. */
+    val useRoot: Boolean = false,
 )
 
 /** Outcome of a batch file operation, reported as one snackbar line. */

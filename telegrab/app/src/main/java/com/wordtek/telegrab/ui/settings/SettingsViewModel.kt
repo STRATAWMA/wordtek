@@ -25,6 +25,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     val ledgerSize: Int get() = container.ledger.size
 
+    /** True when a superuser binary exists, so root mode is worth offering. */
+    val rootAvailable: Boolean
+        get() = container.fileExplorer.isRootAvailable()
+
     val tdlibAvailable: Boolean
         get() = com.wordtek.telegrab.tdlib.TdJsonBridge.available
 
@@ -61,6 +65,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         container.settings.setRespectRestrictions(value)
     }
     fun setMaxFileSizeMb(value: Int) = viewModelScope.launch { container.settings.setMaxFileSizeMb(value) }
+    fun setHideFromGallery(value: Boolean) = viewModelScope.launch {
+        container.settings.setHideFromGallery(value)
+    }
+    fun setUseRootAccess(value: Boolean) = viewModelScope.launch {
+        container.settings.setUseRootAccess(value)
+    }
     fun setThemeMode(value: ThemeMode) = viewModelScope.launch { container.settings.setThemeMode(value) }
     fun setDynamicColor(value: Boolean) = viewModelScope.launch { container.settings.setDynamicColor(value) }
 

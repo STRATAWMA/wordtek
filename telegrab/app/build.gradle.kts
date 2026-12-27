@@ -38,8 +38,8 @@ android {
         applicationId = "com.wordtek.telegrab"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
 
         buildConfigField("int", "TELEGRAM_API_ID", apiIdProp)
         buildConfigField("String", "TELEGRAM_API_HASH", "\"$apiHashProp\"")

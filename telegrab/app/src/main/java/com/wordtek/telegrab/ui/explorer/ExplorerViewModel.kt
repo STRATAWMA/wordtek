@@ -32,6 +32,10 @@ data class ExplorerUiState(
     val hasFullAccess: Boolean = true,
     /** Android 11+ refuses to list this folder, whatever permission was granted. */
     val currentPathBlocked: Boolean = false,
+    /** The folder exists but this app may not read it. */
+    val currentPathUnreadable: Boolean = false,
+    /** A superuser binary is present, so root mode can be offered. */
+    val rootAvailable: Boolean = false,
     val message: String? = null,
 ) {
     val inSelectionMode: Boolean get() = selectedPaths.isNotEmpty()
@@ -48,6 +52,21 @@ class ExplorerViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         refreshRoots()
+        viewModelScope.launch {
+            val settings = container.settings.current()
+            _state.update {
+                it.copy(
+                    options = it.options.copy(useRoot = settings.useRootAccess),
+                    rootAvailable = container.fileExplorer.isRootAvailable(),
+                )
+            }
+        }
+    }
+
+    fun setUseRoot(enabled: Boolean) {
+        _state.update { it.copy(options = it.options.copy(useRoot = enabled)) }
+        viewModelScope.launch { container.settings.setUseRootAccess(enabled) }
+        reload()
     }
 
     fun refreshRoots() {
@@ -95,6 +114,8 @@ class ExplorerViewModel(private val container: AppContainer) : ViewModel() {
                     loading = false,
                     currentPathBlocked = entries.isEmpty() &&
                         container.fileExplorer.isBlockedByPlatform(path),
+                    currentPathUnreadable = entries.isEmpty() &&
+                        container.fileExplorer.isUnreadable(path),
                 )
             }
         }

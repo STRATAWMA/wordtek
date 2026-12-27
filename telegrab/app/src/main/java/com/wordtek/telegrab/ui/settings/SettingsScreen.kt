@@ -240,6 +240,14 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
             )
 
             SwitchRow(
+                title = "Sembunyikan dari galeri",
+                subtitle = "Foto dan video hasil unduhan tidak muncul di aplikasi galeri. " +
+                    "Berkasnya tetap ada dan bisa dibuka lewat tab Berkas.",
+                checked = settings.hideFromGallery,
+                onChange = viewModel::setHideFromGallery,
+            )
+
+            SwitchRow(
                 title = "Hormati batasan simpan konten",
                 subtitle = "Jangan unduh dari chat yang melarang penyimpanan",
                 checked = settings.respectSaveRestrictions,
@@ -377,6 +385,25 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
                 subtitle = null,
                 checked = settings.dedupeIncludeDocuments,
                 onChange = viewModel::setDedupeIncludeDocuments,
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+            // ---------------------------------------------------- Akses root
+            SectionHeader("Akses sistem")
+
+            SwitchRow(
+                title = "Akses root",
+                subtitle = if (viewModel.rootAvailable) {
+                    "HP ini terdeteksi sudah di-root. Folder sistem yang biasanya " +
+                        "ditolak akan dibaca lewat su; aplikasi superuser Anda akan " +
+                        "meminta izin sekali."
+                } else {
+                    "HP ini tidak terdeteksi di-root, jadi pilihan ini tidak berpengaruh. " +
+                        "Folder sistem tetap tidak bisa dibaca."
+                },
+                checked = settings.useRootAccess,
+                onChange = viewModel::setUseRootAccess,
             )
 
             Spacer(Modifier.height(32.dp))

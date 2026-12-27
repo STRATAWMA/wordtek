@@ -30,12 +30,25 @@ Antarmuka dalam Bahasa Indonesia. `minSdk 24` (Android 7.0) — `targetSdk 35`.
   dengan id berbeda).
 * Susunan folder bisa dipilih: satu folder, per chat, per tipe, per chat+tipe,
   atau per bulan.
+* **Sembunyikan dari galeri** (bawaan aktif): foto dan video hasil unduhan tidak
+  muncul di aplikasi galeri. Caranya dengan menulis berkas langsung ke
+  filesystem di samping penanda `.nomedia`, bukan mendaftarkannya ke MediaStore
+  — karena pendaftaran itulah yang membuat berkas tampil di galeri. Berkasnya
+  tetap ada dan bisa dibuka lewat tab Berkas.
 * Folder tujuan bebas lewat Storage Access Framework, atau `Download/TeleGrab`
   secara bawaan.
 
 ### 2. File Explorer
-* Jelajah penyimpanan internal, kartu SD, dan pintasan (Download, DCIM/Camera,
-  Pictures, Movies, Music, Documents, folder aplikasi).
+* Jelajah penyimpanan internal, kartu SD, root filesystem (`/`), dan pintasan
+  (Download, DCIM/Camera, Pictures, Movies, Music, Documents, Media aplikasi,
+  folder aplikasi).
+* **Akses root opsional.** Sebagian besar `/` (misalnya `/system`, `/proc`,
+  `/sys`, `/vendor`) sudah terbaca tanpa root. Untuk folder yang ditolak,
+  aplikasi bisa membacanya lewat `su` bila HP sudah di-root — ini tidak memberi
+  hak apa pun dengan sendirinya: perlu HP yang memang sudah di-root oleh
+  pemiliknya, dan aplikasi superuser tetap meminta izin lebih dulu. Di HP
+  standar pilihan ini tidak berpengaruh dan aplikasi mengatakannya terus
+  terang.
 * Tampilan daftar atau petak, dengan pratinjau foto dan bingkai pertama video.
 * Urutkan menurut nama, ukuran, tanggal, atau tipe — naik/turun; folder selalu
   di atas.

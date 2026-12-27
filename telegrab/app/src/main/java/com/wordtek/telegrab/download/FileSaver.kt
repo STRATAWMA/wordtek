@@ -56,6 +56,10 @@ class FileSaver(private val context: Context) {
      * @param treeUri SAF tree the user picked, or "" to use the public folder.
      * @param allowMove true when [source] may be moved rather than copied, which
      *   avoids writing the same bytes twice for large videos.
+     * @param hideFromGallery keep photos and videos out of gallery apps. This
+     *   rules out the MediaStore route entirely — inserting there *is* what
+     *   publishes a file — so the file goes to the filesystem next to a
+     *   `.nomedia` marker, which is what stops the media scanner picking it up.
      */
     @Throws(IOException::class)
     fun save(
@@ -65,15 +69,38 @@ class FileSaver(private val context: Context) {
         mimeType: String,
         treeUri: String,
         allowMove: Boolean,
+        hideFromGallery: Boolean = false,
     ): SavedFile {
         require(source.exists()) { "berkas sumber tidak ada: ${source.absolutePath}" }
         val safeName = sanitizeFileName(fileName, "telegram")
         val safeDirs = relativeDirs.map { sanitizeFileName(it, "folder") }.filter { it.isNotBlank() }
 
         return when {
-            treeUri.isNotBlank() -> saveToTree(source, safeDirs, safeName, mimeType, Uri.parse(treeUri))
-            canUseLegacyFiles() -> saveToLegacy(source, safeDirs, safeName, allowMove)
+            treeUri.isNotBlank() ->
+                saveToTree(source, safeDirs, safeName, mimeType, Uri.parse(treeUri), hideFromGallery)
+
+            canUseLegacyFiles() ->
+                saveToLegacy(source, safeDirs, safeName, allowMove, hideFromGallery)
+
+            // No filesystem access and hiding was asked for: the app's own
+            // external folder is never scanned, so nothing reaches the gallery.
+            // It shows up in the explorer under "Folder aplikasi".
+            hideFromGallery -> saveToPrivate(source, safeDirs, safeName, allowMove)
+
             else -> saveToMediaStore(source, safeDirs, safeName, mimeType)
+        }
+    }
+
+    /**
+     * Drop a `.nomedia` marker so the media scanner skips this directory.
+     *
+     * Best effort: a file already indexed before the marker appeared stays
+     * indexed until the scanner revisits it.
+     */
+    private fun ensureNoMedia(dir: File) {
+        runCatching {
+            val marker = File(dir, NOMEDIA)
+            if (!marker.exists()) marker.createNewFile()
         }
     }
 
@@ -92,6 +119,7 @@ class FileSaver(private val context: Context) {
         fileName: String,
         mimeType: String,
         tree: Uri,
+        hideFromGallery: Boolean = false,
     ): SavedFile {
         val root = DocumentFile.fromTreeUri(context, tree)
             ?: throw IOException("Folder tujuan tidak bisa dibuka. Pilih ulang di Pengaturan.")
@@ -101,6 +129,10 @@ class FileSaver(private val context: Context) {
             dir = dir.findFile(name)?.takeIf { it.isDirectory }
                 ?: dir.createDirectory(name)
                 ?: throw IOException("Gagal membuat folder \"$name\"")
+        }
+
+        if (hideFromGallery && dir.findFile(NOMEDIA) == null) {
+            dir.createFile("application/octet-stream", NOMEDIA)
         }
 
         val finalName = uniqueNameInTree(dir, fileName)
@@ -185,6 +217,7 @@ class FileSaver(private val context: Context) {
         dirs: List<String>,
         fileName: String,
         allowMove: Boolean,
+        hideFromGallery: Boolean = false,
     ): SavedFile {
         val base = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
@@ -193,6 +226,12 @@ class FileSaver(private val context: Context) {
         val dir = dirs.fold(base) { acc, name -> File(acc, name) }
         if (!dir.exists() && !dir.mkdirs()) {
             throw IOException("Gagal membuat folder ${dir.absolutePath}")
+        }
+        if (hideFromGallery) {
+            // Mark the app folder and the leaf, so a scan starting at either
+            // level stops before it reaches the files.
+            ensureNoMedia(base)
+            ensureNoMedia(dir)
         }
 
         var target = File(dir, fileName)
@@ -213,6 +252,40 @@ class FileSaver(private val context: Context) {
         return SavedFile(target.absolutePath, target, null, written)
     }
 
+    /**
+     * Write into the app's own external folder.
+     *
+     * Android never media-scans this tree, so it is the one place that is
+     * certain to stay out of the gallery when the user has granted no storage
+     * permission at all.
+     */
+    private fun saveToPrivate(
+        source: File,
+        dirs: List<String>,
+        fileName: String,
+        allowMove: Boolean,
+    ): SavedFile {
+        val base = File(context.getExternalFilesDir(null) ?: context.filesDir, APP_FOLDER)
+        val dir = dirs.fold(base) { acc, name -> File(acc, name) }
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw IOException("Gagal membuat folder ${dir.absolutePath}")
+        }
+        ensureNoMedia(base)
+
+        var target = File(dir, fileName)
+        var index = 2
+        while (target.exists() && index < 1000) {
+            target = File(dir, withDuplicateSuffix(fileName, index++))
+        }
+        if (allowMove && source.renameTo(target)) {
+            return SavedFile(target.absolutePath, target, null, target.length())
+        }
+        val written = FileOutputStream(target).use { out: OutputStream ->
+            source.inputStream().use { it.copyTo(out) }
+        }
+        return SavedFile(target.absolutePath, target, null, written)
+    }
+
     /** Default root used when no SAF folder is configured, for display only. */
     fun defaultRootLabel(): String =
         "${Environment.DIRECTORY_DOWNLOADS}/$APP_FOLDER"
@@ -225,6 +298,7 @@ class FileSaver(private val context: Context) {
 
     companion object {
         const val APP_FOLDER = "TeleGrab"
+        const val NOMEDIA = ".nomedia"
 
         private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
 

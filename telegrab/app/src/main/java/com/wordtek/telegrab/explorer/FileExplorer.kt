@@ -89,6 +89,16 @@ class FileExplorer(private val context: Context) {
             }
         }
 
+        // The whole filesystem. Most of it (/system, /proc, /sys, /vendor) is
+        // world-readable without root; the parts that are not say so when opened.
+        result += StorageRoot(
+            label = "Root sistem (/)",
+            path = "/",
+            totalBytes = 0,
+            freeBytes = 0,
+            isShortcut = true,
+        )
+
         // App-private storage always works, with no permission at all.
         context.getExternalFilesDir(null)?.let { dir ->
             result += StorageRoot(
@@ -112,6 +122,15 @@ class FileExplorer(private val context: Context) {
      * lift it, and no file manager can work around it. Worth saying plainly
      * instead of showing an empty folder.
      */
+    /** True when the folder exists but this app may not read it. */
+    fun isUnreadable(path: String): Boolean {
+        val dir = File(path)
+        return dir.isDirectory && !dir.canRead()
+    }
+
+    /** True when a superuser binary is present, so root mode is worth offering. */
+    fun isRootAvailable(): Boolean = RootAccess.isAvailable()
+
     fun isBlockedByPlatform(path: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         val normalized = path.trimEnd('/')
@@ -120,16 +139,26 @@ class FileExplorer(private val context: Context) {
         return normalized.contains("/Android/data") || normalized.contains("/Android/obb")
     }
 
-    /** List [path], applying [options]. Returns an empty list for unreadable dirs. */
+    /**
+     * List [path], applying [options].
+     *
+     * When the directory cannot be read and [ExplorerOptions.useRoot] is on, the
+     * listing is retried through `su`. Returns an empty list when neither works;
+     * [isUnreadable] tells the caller which case that was.
+     */
     suspend fun list(path: String, options: ExplorerOptions): List<ExplorerEntry> =
         withContext(Dispatchers.IO) {
             val dir = File(path)
-            if (!dir.isDirectory || !dir.canRead()) return@withContext emptyList()
+            if (!dir.isDirectory) return@withContext emptyList()
 
-            dir.listFiles()
-                .orEmpty()
-                .asSequence()
-                .map { it.toEntry(countChildren = false) }
+            val raw: List<ExplorerEntry> = if (dir.canRead()) {
+                dir.listFiles().orEmpty().map { it.toEntry(countChildren = false) }
+            } else {
+                if (!options.useRoot) return@withContext emptyList()
+                RootAccess.list(path) ?: return@withContext emptyList()
+            }
+
+            raw.asSequence()
                 .filter { entry -> options.showHidden || !entry.isHidden }
                 .filter { entry -> matchesKind(entry, options.kinds) }
                 .filter { entry -> matchesQuery(entry, options.query) }
