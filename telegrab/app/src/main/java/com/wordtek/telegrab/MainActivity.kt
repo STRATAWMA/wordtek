@@ -177,7 +177,7 @@ private fun AppRoot(factory: AppViewModelFactory) {
 
             composable(Destination.SETTINGS.route) {
                 val vm: SettingsViewModel = viewModel(factory = factory)
-                SettingsScreen(viewModel = vm)
+                SettingsScreen(viewModel = vm, factory = factory)
             }
 
             composable(Routes.QUEUE) {

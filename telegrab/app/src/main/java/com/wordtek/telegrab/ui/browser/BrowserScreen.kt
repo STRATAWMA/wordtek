@@ -71,9 +71,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.webkit.ProxyController
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import com.wordtek.telegrab.TeleGrabApp
 import com.wordtek.telegrab.browser.UrlUtils
+import com.wordtek.telegrab.network.ProxyKind
 import com.wordtek.telegrab.download.FileSaver
 import com.wordtek.telegrab.ui.common.EmptyState
 
@@ -167,6 +170,11 @@ fun BrowserScreen(viewModel: BrowserViewModel, modifier: Modifier = Modifier) {
 
     var webView by remember { mutableStateOf<WebView?>(null) }
     val fullscreen = remember(context) { FullscreenHost(context.findActivity()) }
+    val proxies = remember(context) {
+        (context.applicationContext as TeleGrabApp).container.proxyRepository
+    }
+    val activeProxy by proxies.proxies.collectAsStateWithLifecycle()
+    val activeProxyId by proxies.activeId.collectAsStateWithLifecycle()
     var fullscreenActive by remember { mutableStateOf(false) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
@@ -177,6 +185,14 @@ fun BrowserScreen(viewModel: BrowserViewModel, modifier: Modifier = Modifier) {
             snackbar.showSnackbar(it)
             viewModel.dismissMessage()
         }
+    }
+
+    // WebView can only be pointed at an HTTP proxy; SOCKS and MTProto are not
+    // supported by the platform, so those stay Telegram-only.
+    LaunchedEffect(activeProxyId, activeProxy) {
+        val http = activeProxy
+            .firstOrNull { it.tdProxyId == activeProxyId && it.kind == ProxyKind.HTTP }
+        applyWebViewProxy(http?.let { "${it.server}:${it.port}" })
     }
 
     // Switching tabs: stash the outgoing page, restore the incoming one.
@@ -662,6 +678,30 @@ private fun createWebView(
 
     setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
         onDownload(url, userAgent, mimeType, contentDisposition)
+    }
+}
+
+/**
+ * Point WebView at [hostAndPort], or back to a direct connection when null.
+ *
+ * Only HTTP proxies: the platform's proxy override understands nothing else, so
+ * a SOCKS or MTProto proxy keeps working for Telegram while the browser goes
+ * direct, rather than silently appearing to be proxied when it is not.
+ */
+private fun applyWebViewProxy(hostAndPort: String?) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return
+    val controller = ProxyController.getInstance()
+    val executor = java.util.concurrent.Executor { it.run() }
+    runCatching {
+        if (hostAndPort == null) {
+            controller.clearProxyOverride(executor) {}
+        } else {
+            val config = androidx.webkit.ProxyConfig.Builder()
+                .addProxyRule(hostAndPort)
+                .addDirect()
+                .build()
+            controller.setProxyOverride(config, executor) {}
+        }
     }
 }
 

@@ -87,7 +87,25 @@ Hasil dikelompokkan, dengan tombol **pilih otomatis**: simpan yang paling lama,
 paling baru, paling dekat ke folder utama, atau nama paling awal. Setiap
 kelompok dijamin menyisakan satu salinan. Penghapusan selalu lewat konfirmasi.
 
-### 5. Web Browser
+### 5. Proxy & jaringan
+* Tambah proxy dengan menempel tautan: `tg://proxy?...`, `https://t.me/proxy?...`,
+  `socks5://user:pass@host:port`, `http://host:3128`, atau sekadar `host:port`.
+* **Uji & pakai tercepat**: semua proxy diukur ping-nya serentak lewat TDLib,
+  lalu yang paling cepat dipakai otomatis. Yang tidak menjawab ditandai
+  "Tidak terjangkau".
+* Berlaku untuk koneksi Telegram. Tab Browser hanya bisa memakai proxy tipe
+  **HTTP** — itu batasan WebView Android; proxy SOCKS/MTProto tetap jalan untuk
+  Telegram sementara browser lewat koneksi langsung, dan aplikasi tidak
+  berpura-pura sebaliknya.
+
+**Tidak ada daftar server bawaan, dan itu disengaja.** Proxy maupun VPN melihat
+lalu lintas yang melewatinya. Di HP yang sama ada sesi Telegram beserta nomor
+telepon dan `api_hash` pemiliknya. Menyalurkan semua itu lewat operator gratis
+yang tidak bisa diverifikasi adalah risiko nyata — layanan "gratis" di bidang ini
+lazimnya dibiayai dari mencatat dan menjual lalu lintas tersebut. Jadi server
+dipilih sendiri oleh pengguna, bukan dibawa aplikasi.
+
+### 6. Web Browser
 * Tab ganda, markah, riwayat, saran alamat.
 * Mesin pencari bisa dipilih: Google, Bing, DuckDuckGo, Brave.
 * SafeSearch mati secara bawaan (`safe=off`, `adlt=off`, `kp=-2`,

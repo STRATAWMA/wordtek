@@ -6,6 +6,7 @@ import com.wordtek.telegrab.AppContainer
 import com.wordtek.telegrab.ui.browser.BrowserViewModel
 import com.wordtek.telegrab.ui.dedupe.DedupeViewModel
 import com.wordtek.telegrab.ui.explorer.ExplorerViewModel
+import com.wordtek.telegrab.ui.network.ProxyViewModel
 import com.wordtek.telegrab.ui.settings.SettingsViewModel
 import com.wordtek.telegrab.ui.telegram.TelegramViewModel
 
@@ -20,6 +21,7 @@ class AppViewModelFactory(private val container: AppContainer) : ViewModelProvid
             modelClass.isAssignableFrom(DedupeViewModel::class.java) -> DedupeViewModel(container)
             modelClass.isAssignableFrom(BrowserViewModel::class.java) -> BrowserViewModel(container)
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> SettingsViewModel(container)
+            modelClass.isAssignableFrom(ProxyViewModel::class.java) -> ProxyViewModel(container)
             else -> throw IllegalArgumentException("ViewModel tidak dikenal: ${modelClass.name}")
         }
         return instance as T

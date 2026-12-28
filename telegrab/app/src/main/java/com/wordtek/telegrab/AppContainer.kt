@@ -10,6 +10,7 @@ import com.wordtek.telegrab.download.DownloadLedger
 import com.wordtek.telegrab.download.FileSaver
 import com.wordtek.telegrab.explorer.DuplicateFinder
 import com.wordtek.telegrab.explorer.FileExplorer
+import com.wordtek.telegrab.network.ProxyRepository
 import com.wordtek.telegrab.tdlib.TelegramClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,8 @@ class AppContainer(private val context: Context) {
     val chatRepository: ChatRepository by lazy { ChatRepository(telegramClient) }
 
     val mediaRepository: MediaRepository by lazy { MediaRepository(telegramClient) }
+
+    val proxyRepository: ProxyRepository by lazy { ProxyRepository(telegramClient) }
 
     val downloadEngine: DownloadEngine by lazy {
         DownloadEngine(

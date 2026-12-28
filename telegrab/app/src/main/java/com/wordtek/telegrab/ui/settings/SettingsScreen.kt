@@ -51,14 +51,21 @@ import com.wordtek.telegrab.data.SearchEngine
 import com.wordtek.telegrab.data.ThemeMode
 import com.wordtek.telegrab.ui.common.ConfirmDialog
 import com.wordtek.telegrab.ui.common.SectionHeader
+import com.wordtek.telegrab.ui.network.ProxySection
+import kotlinx.coroutines.launch
 
 /** Every user-facing preference, grouped by the module it affects. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    factory: androidx.lifecycle.ViewModelProvider.Factory,
+    modifier: Modifier = Modifier,
+) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     var apiId by remember(settings.apiId) {
         mutableStateOf(if (settings.apiId == 0) "" else settings.apiId.toString())
@@ -386,6 +393,14 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
                 subtitle = null,
                 checked = settings.dedupeIncludeDocuments,
                 onChange = viewModel::setDedupeIncludeDocuments,
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+            // -------------------------------------------------------- Proxy
+            ProxySection(
+                viewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = factory),
+                onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } },
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
