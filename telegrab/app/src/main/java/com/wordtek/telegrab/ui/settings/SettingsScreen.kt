@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wordtek.telegrab.MainActivity
 import com.wordtek.telegrab.data.FolderLayout
 import com.wordtek.telegrab.data.SearchEngine
 import com.wordtek.telegrab.data.ThemeMode
@@ -392,6 +393,39 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
             // ---------------------------------------------------- Akses root
             SectionHeader("Akses sistem")
 
+            // A plain status readout, because "needs root" and "needs a
+            // permission" look identical from the outside and only one of them
+            // is worth acting on.
+            AccessStatusRow(
+                label = "Akses semua file",
+                granted = viewModel.hasAllFilesAccess,
+                grantedText = "Diberikan — seluruh penyimpanan bisa dibaca",
+                missingText = "Belum diberikan — folder penyimpanan tampak kosong tanpa ini",
+                onGrant = if (viewModel.hasAllFilesAccess) {
+                    null
+                } else {
+                    { (context as? MainActivity)?.requestAllFilesAccess(); Unit }
+                },
+            )
+
+            AccessStatusRow(
+                label = "Root (su)",
+                granted = viewModel.rootAvailable,
+                grantedText = "Terdeteksi — folder sistem privat bisa dibuka",
+                missingText = "Tidak terdeteksi — /data dan sejenisnya tetap tertutup",
+                onGrant = null,
+            )
+
+            Text(
+                text = "Tanpa root, yang tetap bisa dibaca: seluruh penyimpanan internal dan " +
+                    "kartu SD, /system, /vendor, /proc, /sys, serta Android/media. " +
+                    "Yang tidak akan pernah bisa: /data dan Android/data milik aplikasi lain — " +
+                    "itu batasan Android, bukan aplikasi ini.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+
             SwitchRow(
                 title = "Akses root",
                 subtitle = if (viewModel.rootAvailable) {
@@ -420,6 +454,45 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
             onConfirm = viewModel::clearLedger,
             onDismiss = { confirmClearLedger = false },
         )
+    }
+}
+
+/** Shows whether one kind of access is held, and offers to request it. */
+@Composable
+private fun AccessStatusRow(
+    label: String,
+    granted: Boolean,
+    grantedText: String,
+    missingText: String,
+    onGrant: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (granted) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+            contentDescription = null,
+            tint = if (granted) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.error
+            },
+        )
+        Spacer(Modifier.padding(horizontal = 6.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = if (granted) grantedText else missingText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (onGrant != null) {
+            Button(onClick = onGrant) { Text("Izinkan") }
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wordtek.telegrab.AppContainer
 import com.wordtek.telegrab.core.FileKind
+import com.wordtek.telegrab.explorer.AccessRequirement
 import com.wordtek.telegrab.explorer.ExplorerEntry
 import com.wordtek.telegrab.explorer.ExplorerOptions
 import com.wordtek.telegrab.explorer.FileOps
@@ -34,6 +35,8 @@ data class ExplorerUiState(
     val currentPathBlocked: Boolean = false,
     /** The folder exists but this app may not read it. */
     val currentPathUnreadable: Boolean = false,
+    /** Why it is refused, and therefore what would actually fix it. */
+    val accessRequirement: AccessRequirement = AccessRequirement.READABLE,
     /** A superuser binary is present, so root mode can be offered. */
     val rootAvailable: Boolean = false,
     val message: String? = null,
@@ -116,6 +119,7 @@ class ExplorerViewModel(private val container: AppContainer) : ViewModel() {
                         container.fileExplorer.isBlockedByPlatform(path),
                     currentPathUnreadable = entries.isEmpty() &&
                         container.fileExplorer.isUnreadable(path),
+                    accessRequirement = container.fileExplorer.accessRequirement(path),
                 )
             }
         }

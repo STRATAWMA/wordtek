@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.wordtek.telegrab.MainActivity
 import com.wordtek.telegrab.core.FileKind
+import com.wordtek.telegrab.explorer.AccessRequirement
 import com.wordtek.telegrab.core.formatBytes
 import com.wordtek.telegrab.core.formatDateMillis
 import com.wordtek.telegrab.explorer.ExplorerEntry
@@ -302,23 +303,50 @@ fun ExplorerScreen(
                         )
 
                     state.entries.isEmpty() && !state.loading && state.currentPathUnreadable ->
-                        EmptyState(
-                            icon = Icons.Default.Lock,
-                            title = "Folder ini tidak bisa dibaca",
-                            description = when {
-                                state.options.useRoot ->
-                                    "Mode root aktif tapi folder ini tetap ditolak. " +
-                                        "Pastikan Anda sudah mengizinkan TeleGrab di aplikasi " +
-                                        "superuser (Magisk)."
-                                state.rootAvailable ->
-                                    "HP ini terdeteksi sudah di-root. Nyalakan \"Akses root\" " +
-                                        "di tab Pengaturan untuk membacanya."
-                                else ->
-                                    "Folder ini milik sistem dan hanya bisa dibaca kalau HP " +
-                                        "sudah di-root. Tanpa root, Android tidak mengizinkan " +
-                                        "aplikasi mana pun membukanya."
-                            },
-                        )
+                        when (state.accessRequirement) {
+                            AccessRequirement.NEEDS_ALL_FILES -> EmptyState(
+                                icon = Icons.Default.Lock,
+                                title = "Butuh izin, bukan root",
+                                description = "Folder ini ada di penyimpanan biasa. Cukup " +
+                                    "berikan izin \"Akses semua file\" dan langsung terbaca — " +
+                                    "HP tidak perlu di-root.",
+                                action = {
+                                    Button(onClick = {
+                                        (context as? MainActivity)?.requestAllFilesAccess()
+                                    }) { Text("Berikan izin") }
+                                },
+                            )
+
+                            AccessRequirement.PLATFORM_BLOCKED -> EmptyState(
+                                icon = Icons.Default.Lock,
+                                title = "Dikunci oleh Android",
+                                description = "Android/data dan Android/obb milik aplikasi lain " +
+                                    "tidak bisa dibaca aplikasi mana pun sejak Android 11, " +
+                                    "sebanyak apa pun izin yang diberikan.\n\nFoto dan video " +
+                                    "aplikasi seperti WhatsApp ada di pintasan \"Media " +
+                                    "aplikasi\" (Android/media), yang tidak dikunci.",
+                            )
+
+                            else -> EmptyState(
+                                icon = Icons.Default.Lock,
+                                title = "Folder sistem",
+                                description = when {
+                                    state.options.useRoot ->
+                                        "Mode root aktif tapi folder ini tetap ditolak. " +
+                                            "Pastikan TeleGrab sudah diizinkan di aplikasi " +
+                                            "superuser (Magisk)."
+                                    state.rootAvailable ->
+                                        "HP ini terdeteksi sudah di-root. Nyalakan " +
+                                            "\"Akses root\" di tab Pengaturan untuk membacanya."
+                                    else ->
+                                        "Ini folder privat milik sistem (seperti /data). " +
+                                            "Tidak ada cara membacanya tanpa root — bukan " +
+                                            "batasan aplikasi ini, melainkan Android.\n\n" +
+                                            "Folder lain seperti /system, /proc, dan /sdcard " +
+                                            "tetap bisa dibuka tanpa root."
+                                },
+                            )
+                        }
 
                     state.entries.isEmpty() && !state.loading -> EmptyState(
                         icon = Icons.Default.FolderOff,

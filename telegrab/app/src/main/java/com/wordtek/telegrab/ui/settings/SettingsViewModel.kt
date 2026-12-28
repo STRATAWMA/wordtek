@@ -25,6 +25,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     val ledgerSize: Int get() = container.ledger.size
 
+    /** True when MANAGE_EXTERNAL_STORAGE is held. */
+    val hasAllFilesAccess: Boolean
+        get() = container.fileExplorer.hasFullAccess()
+
     /** True when a superuser binary exists, so root mode is worth offering. */
     val rootAvailable: Boolean
         get() = container.fileExplorer.isRootAvailable()

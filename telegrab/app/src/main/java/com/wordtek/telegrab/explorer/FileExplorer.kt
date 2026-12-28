@@ -128,6 +128,15 @@ class FileExplorer(private val context: Context) {
         return dir.isDirectory && !dir.canRead()
     }
 
+    /** Why [path] is refused, and therefore what would actually fix it. */
+    fun accessRequirement(path: String): AccessRequirement = AccessPolicy.classify(
+        path = path,
+        sdkInt = Build.VERSION.SDK_INT,
+        hasAllFilesAccess = hasFullAccess(),
+        ownPackage = context.packageName,
+        canRead = File(path).canRead(),
+    )
+
     /** True when a superuser binary is present, so root mode is worth offering. */
     fun isRootAvailable(): Boolean = RootAccess.isAvailable()
 

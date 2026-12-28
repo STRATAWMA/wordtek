@@ -42,6 +42,9 @@ Antarmuka dalam Bahasa Indonesia. `minSdk 24` (Android 7.0) — `targetSdk 35`.
 * Jelajah penyimpanan internal, kartu SD, root filesystem (`/`), dan pintasan
   (Download, DCIM/Camera, Pictures, Movies, Music, Documents, Media aplikasi,
   folder aplikasi).
+* **Status akses** ditampilkan terus terang di Pengaturan → Akses sistem, dan
+  folder yang ditolak menyebutkan penyebab sebenarnya: kurang izin, dikunci
+  Android, atau memang butuh root. Ketiganya beda penanganan.
 * **Akses root opsional.** Sebagian besar `/` (misalnya `/system`, `/proc`,
   `/sys`, `/vendor`) sudah terbaca tanpa root. Untuk folder yang ditolak,
   aplikasi bisa membacanya lewat `su` bila HP sudah di-root — ini tidak memberi
